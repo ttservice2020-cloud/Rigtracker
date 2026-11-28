@@ -342,6 +342,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-equipment-usage-body{padding:0 12px 12px}
 .fleet-equipment-usage-body h3{margin:12px 0 8px}
 .fleet-equipment-usage-body>button{margin-top:10px}
+.fleet-equipment-usage-load{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .company-pay-row{flex-wrap:wrap}
 .company-pay-row form{flex-basis:100%;min-width:0}
 .company-pay-row [hidden]{display:none}
@@ -1136,7 +1137,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
            <ul class="dispatch-load-list" id="fleetEquipmentPastDrivers"></ul>
            <h3>Loads for this unit</h3>
            <p class="muted" id="fleetEquipmentHistoryStatus" role="status"></p>
-           <div class="fleet-equipment-units" id="fleetEquipmentHistoryList"></div>
+           <div class="dispatch-load-list" id="fleetEquipmentHistoryList"></div>
            <button class="outline hidden" id="fleetEquipmentHistoryMore" type="button">Load More</button>
           </div>
          </details>
@@ -2193,7 +2194,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch.js?v=equipment-usage-1"></script>
 <script src="./linked-profiles.js?v=owner-op-tools-1"></script>
-<script src="./fleet-equipment.js?v=equipment-usage-dropdown-1"></script>
+<script src="./fleet-equipment.js?v=equipment-usage-drivers-1"></script>
 <script src="./payroll-tax-jurisdictions.js?v=2"></script>
 <script src="./payroll-tax-new-york.js?v=2"></script>
 <script src="./payroll-tax-arkansas-low.js?v=1"></script>

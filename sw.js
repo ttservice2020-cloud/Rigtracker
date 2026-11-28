@@ -13,8 +13,8 @@ self.addEventListener('fetch', event => {
   const scope = new URL(self.registration.scope);
   const url = new URL(request.url);
   if (url.origin !== scope.origin || ![scope.pathname, scope.pathname + 'index.html'].includes(url.pathname)) return;
-  // Driver and account data always come from the live site. Only serve a static message offline.
-  event.respondWith(fetch(request).catch(() => new Response(offlinePage, {
+  // Revalidate the page on launch so the installed app picks up new releases.
+  event.respondWith(fetch(request, { cache: 'no-cache' }).catch(() => new Response(offlinePage, {
     status: 503,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
   })));

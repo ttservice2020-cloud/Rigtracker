@@ -139,7 +139,7 @@ const fleetEquipment = (() => {
     byId('fleetEquipmentDocsTab').classList.toggle('hidden', !row);
     byId('fleetEquipmentMaintenanceTab').classList.toggle('hidden', !row);
     const trailer = row?.equipment_type === 'trailer';
-    historyPanel.open = false;
+    historyPanel.open = Boolean(row);
     historyPanel.classList.toggle('hidden', !row);
     trailerPosition.classList.toggle('hidden', !trailer);
     trailerPosition.replaceChildren();
@@ -154,7 +154,10 @@ const fleetEquipment = (() => {
     record.classList.remove('hidden');
     renderFacts();
     showTab('details');
-    if (row) void loadMaintenance(workspace, workspace.selection);
+    if (row) {
+      void loadMaintenance(workspace, workspace.selection);
+      void loadUsage(workspace, workspace.selection);
+    }
     if (trailer) void loadTrailerActivity(workspace, workspace.selection);
     saveFeedback();
     byId(row ? 'fleetEquipmentTitle' : 'fleetEquipmentUnit').focus();
@@ -212,6 +215,14 @@ const fleetEquipment = (() => {
     return control;
   }
 
+  function usageLoad(load, canOpen) {
+    const row = element('div', '', 'fleet-equipment-usage-load');
+    const names = (load.drivers ?? []).map(driver => driver.name).join(', ');
+    const label = load.drivers?.some(driver => driver.evidence === 'assigned') ? 'Assigned driver: ' : 'Recorded driver: ';
+    row.append(proControl(load, canOpen), element('span', names ? label + names : 'Driver not recorded', 'muted'));
+    return row;
+  }
+
   function renderTrailerPosition(data, canOpen) {
     const reported = element('p', 'Last reported location');
     const location = element('p', data.location || 'No stop address reported yet.', 'muted');
@@ -263,12 +274,15 @@ const fleetEquipment = (() => {
       const { data, error } = await supabaseClient.rpc('fleet_equipment_usage', args);
       if (error) throw error;
       if (!active(scope, selection)) return;
-      if (!more) drivers.replaceChildren(...(data.drivers.length
-        ? data.drivers.map(driver => element('li', driver.name))
-        : [element('li', 'No past drivers recorded for this unit.', 'muted')]));
+      if (!more) {
+        selection.historyLoaded = true;
+        drivers.replaceChildren(...(data.drivers.length
+          ? data.drivers.map(driver => element('li', driver.name))
+          : [element('li', 'No past drivers recorded for this unit.', 'muted')]));
+      }
       const rows = data.loads.slice(0, 25);
       selection.historyCursor = rows.at(-1);
-      history.append(...rows.map(load => proControl(load, scope.canOpenLoads)));
+      history.append(...rows.map(load => usageLoad(load, scope.canOpenLoads)));
       next.classList.toggle('hidden', data.loads.length <= 25);
       status.textContent = history.childElementCount ? '' : 'No loads recorded for this unit.';
     } catch (error) {
@@ -523,7 +537,8 @@ const fleetEquipment = (() => {
   byId('fleetEquipmentDocsTab').addEventListener('click', () => showTab('documents'));
   byId('fleetEquipmentMaintenanceTab').addEventListener('click', () => showTab('maintenance'));
   historyPanel.addEventListener('toggle', () => {
-    if (historyPanel.open) void loadUsage(workspace, workspace?.selection);
+    const selection = workspace?.selection;
+    if (historyPanel.open && !selection?.historyLoaded) void loadUsage(workspace, selection);
   });
   byId('fleetEquipmentHistoryMore').addEventListener('click', () =>
     void loadUsage(workspace, workspace?.selection, true));
