@@ -336,6 +336,12 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-equipment-units .outline[data-status="good"]{color:#a4edbe;border-color:#449769}
 .fleet-equipment-units .outline[data-status="out"]{color:#ffc1c9;border-color:#ff6479;background:#411922}
 .fleet-equipment-issue{margin:12px 0}
+.fleet-equipment-usage{margin-top:16px;border:1px solid #2b4059;border-radius:10px}
+.fleet-equipment-usage>summary{padding:12px;color:var(--accent-hover)}
+.fleet-equipment-usage[open]>summary{border-bottom:1px solid #2b4059}
+.fleet-equipment-usage-body{padding:0 12px 12px}
+.fleet-equipment-usage-body h3{margin:12px 0 8px}
+.fleet-equipment-usage-body>button{margin-top:10px}
 .company-pay-row{flex-wrap:wrap}
 .company-pay-row form{flex-basis:100%;min-width:0}
 .company-pay-row [hidden]{display:none}
@@ -1087,7 +1093,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
           <button class="outline" id="fleetEquipmentDetailsTab" type="button" aria-pressed="true" aria-controls="fleetEquipmentDetails">Details</button>
           <button class="outline hidden" id="fleetEquipmentDocsTab" type="button" aria-pressed="false" aria-controls="fleetEquipmentDocs">Documents</button>
           <button class="outline hidden" id="fleetEquipmentMaintenanceTab" type="button" aria-pressed="false" aria-controls="fleetEquipmentMaintenance">Maintenance</button>
-          <button class="outline hidden" id="fleetEquipmentHistoryTab" type="button" aria-pressed="false" aria-controls="fleetEquipmentHistory">Usage &amp; Loads</button>
          </nav>
          <div id="fleetEquipmentDetails" class="company-driver-equipment-form">
           <button class="outline hidden" id="fleetEquipmentEdit" type="button" aria-expanded="false" aria-controls="fleetEquipmentDetailsForm">Edit Details</button>
@@ -1123,15 +1128,18 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
           <p class="muted" id="fleetEquipmentMaintenanceStatus" role="status"></p>
           <div class="dispatch-load-list" id="fleetEquipmentMaintenanceList"></div>
          </div>
-         <div class="hidden" id="fleetEquipmentHistory">
-          <h3>Past drivers</h3>
-          <ul class="dispatch-load-list" id="fleetEquipmentPastDrivers"></ul>
-          <h3>Loads for this unit</h3>
-          <p class="muted" id="fleetEquipmentHistoryStatus" role="status"></p>
-          <div class="fleet-equipment-units" id="fleetEquipmentHistoryList"></div>
-          <button class="outline hidden" id="fleetEquipmentHistoryMore" type="button">Load More</button>
-         </div>
          <footer class="hidden" id="fleetEquipmentTrailerPosition"></footer>
+         <details class="fleet-equipment-usage hidden" id="fleetEquipmentHistory">
+          <summary>Usage &amp; Loads</summary>
+          <div class="fleet-equipment-usage-body">
+           <h3>Past drivers</h3>
+           <ul class="dispatch-load-list" id="fleetEquipmentPastDrivers"></ul>
+           <h3>Loads for this unit</h3>
+           <p class="muted" id="fleetEquipmentHistoryStatus" role="status"></p>
+           <div class="fleet-equipment-units" id="fleetEquipmentHistoryList"></div>
+           <button class="outline hidden" id="fleetEquipmentHistoryMore" type="button">Load More</button>
+          </div>
+         </details>
         </section>
        </section>
        <section id="dispatch-panel-drivers" class="dispatch-panel hidden" role="tabpanel" aria-labelledby="dispatch-tab-drivers" tabindex="0">
@@ -2185,7 +2193,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch.js?v=equipment-usage-1"></script>
 <script src="./linked-profiles.js?v=owner-op-tools-1"></script>
-<script src="./fleet-equipment.js?v=equipment-usage-1"></script>
+<script src="./fleet-equipment.js?v=equipment-usage-dropdown-1"></script>
 <script src="./payroll-tax-jurisdictions.js?v=2"></script>
 <script src="./payroll-tax-new-york.js?v=2"></script>
 <script src="./payroll-tax-arkansas-low.js?v=1"></script>

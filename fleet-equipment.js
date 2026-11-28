@@ -90,14 +90,12 @@ const fleetEquipment = (() => {
 
   function showTab(tab) {
     for (const [key, panel, control] of [['details', details, 'fleetEquipmentDetailsTab'],
-      ['documents', documents, 'fleetEquipmentDocsTab'], ['maintenance', maintenance, 'fleetEquipmentMaintenanceTab'],
-      ['history', historyPanel, 'fleetEquipmentHistoryTab']]) {
+      ['documents', documents, 'fleetEquipmentDocsTab'], ['maintenance', maintenance, 'fleetEquipmentMaintenanceTab']]) {
       panel.classList.toggle('hidden', tab !== key);
       byId(control).setAttribute('aria-pressed', String(tab === key));
     }
     if (tab === 'documents') void loadDocuments(workspace, workspace.selection);
     if (tab === 'maintenance') void loadMaintenance(workspace, workspace.selection);
-    if (tab === 'history') void loadUsage(workspace, workspace.selection);
   }
 
   function renderFacts() {
@@ -141,11 +139,13 @@ const fleetEquipment = (() => {
     byId('fleetEquipmentDocsTab').classList.toggle('hidden', !row);
     byId('fleetEquipmentMaintenanceTab').classList.toggle('hidden', !row);
     const trailer = row?.equipment_type === 'trailer';
-    byId('fleetEquipmentHistoryTab').classList.toggle('hidden', !row);
+    historyPanel.open = false;
+    historyPanel.classList.toggle('hidden', !row);
     trailerPosition.classList.toggle('hidden', !trailer);
     trailerPosition.replaceChildren();
     byId('fleetEquipmentHistoryList').replaceChildren();
     byId('fleetEquipmentPastDrivers').replaceChildren();
+    byId('fleetEquipmentHistoryStatus').textContent = '';
     byId('fleetEquipmentHistoryMore').classList.add('hidden');
     const issue = byId('fleetEquipmentOpenIssue');
     issue.replaceChildren();
@@ -153,7 +153,7 @@ const fleetEquipment = (() => {
     byId('fleetEquipmentTitle').textContent = row ? labels[row.equipment_type] + ' ' + row.unit_number : 'Add Equipment';
     record.classList.remove('hidden');
     renderFacts();
-    showTab(row ? 'history' : 'details');
+    showTab('details');
     if (row) void loadMaintenance(workspace, workspace.selection);
     if (trailer) void loadTrailerActivity(workspace, workspace.selection);
     saveFeedback();
@@ -511,6 +511,7 @@ const fleetEquipment = (() => {
 
   function reset() {
     workspace = pick = null;
+    historyPanel.open = false;
     if (picker.open) picker.close();
     for (const id of ['fleetEquipmentList','fleetEquipmentPastDrivers','fleetEquipmentHistoryList','fleetEquipmentDocsList','fleetEquipmentPickerList'])
       byId(id).replaceChildren();
@@ -521,9 +522,11 @@ const fleetEquipment = (() => {
   byId('fleetEquipmentDetailsTab').addEventListener('click', () => showTab('details'));
   byId('fleetEquipmentDocsTab').addEventListener('click', () => showTab('documents'));
   byId('fleetEquipmentMaintenanceTab').addEventListener('click', () => showTab('maintenance'));
-  byId('fleetEquipmentHistoryTab').addEventListener('click', () => showTab('history'));
+  historyPanel.addEventListener('toggle', () => {
+    if (historyPanel.open) void loadUsage(workspace, workspace?.selection);
+  });
   byId('fleetEquipmentHistoryMore').addEventListener('click', () =>
-    void loadUsage(workspace, workspace.selection, true));
+    void loadUsage(workspace, workspace?.selection, true));
   maintenanceForm.addEventListener('submit', event => {
     event.preventDefault();
     const note = maintenanceForm.elements.note.value.trim();
@@ -533,6 +536,7 @@ const fleetEquipment = (() => {
     const selection = workspace?.selection;
     if (!selection || selection.saving) return;
     workspace.selection = null;
+    historyPanel.open = false;
     record.classList.add('hidden');
     if (selection.back) {
       void selection.back();
