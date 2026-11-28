@@ -481,8 +481,7 @@ const fleetDispatchApp = (() => {
     if (view === 'list' && tab === 'saved') void readSavedLoads(state);
     if (tab === 'equipment' && view === 'list') {
       const { fleetId, drivers, access } = state;
-      const editDriver = access.dispatch ? driver => companyDriverTools.openRoster(driver, fleetId, true) : null;
-      void fleetEquipment.open(fleetId, drivers, editDriver, access.maintenance, access.dispatch ? showDriverLoads : null);
+      void fleetEquipment.open(fleetId, drivers, access.dispatch, access.maintenance);
     }
     if (tab === 'activity' && view === 'list') {
       paintDriverUpdates();

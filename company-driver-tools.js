@@ -5,7 +5,6 @@ const companyDriverTools = (() => {
   const equipmentEditor = byId('companyDriverEquipmentEditor');
   const equipmentEdit = byId('companyDriverEquipmentEdit');
   const equipmentForm = byId('companyDriverEquipmentForm');
-  const assignmentDialog = byId('dispatchEquipmentAssignmentDialog');
   const equipmentSave = equipmentForm.querySelector('button[type=submit]');
   const equipmentCancel = byId('companyDriverEquipmentCancel');
   const trailerType = equipmentForm.elements.trailer_type;
@@ -17,7 +16,6 @@ const companyDriverTools = (() => {
     year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
   let view;
-  let equipmentAssignment;
   let clockRequest;
   const clockWrites = new Map();
   let payRequest;
@@ -171,7 +169,7 @@ const companyDriverTools = (() => {
 
   function equipmentFact(label, number, id) {
     const fact = quickFact(label, number);
-    if (!id) return fact;
+    if (!id || !number) return fact;
     const link = button(number, () => openProfileEquipment(id));
     link.className = 'company-driver-equipment-link';
     link.setAttribute('aria-label', 'Open ' + label.toLowerCase() + ' ' + number + ' equipment profile');
@@ -210,6 +208,11 @@ const companyDriverTools = (() => {
       quickFact('Driver type', type), quickFact('DL number', profile.license_number),
       equipmentFact('Truck', profile.truck, profile.truck_equipment_id), trailer
     );
+    byId('companyDriverAssignedEquipment').replaceChildren(
+      equipmentFact('Assigned truck', profile.assigned_truck_number, profile.assigned_truck_number === profile.truck ? profile.truck_equipment_id : null),
+      equipmentFact('Assigned trailer', profile.assigned_trailer_number,
+        profile.assigned_trailer_number === profile.trailer && profile.assigned_trailer_type !== 'power_only' ? profile.trailer_equipment_id : null)
+    );
     equipmentEditor.classList.toggle('hidden', !profile.can_edit_equipment);
   }
 
@@ -239,33 +242,11 @@ const companyDriverTools = (() => {
   }
 
   function closeEquipmentForm(restoreFocus = true) {
-    if (equipmentAssignment) {
-      assignmentDialog.close();
-      restoreEquipmentForm();
-      return;
-    }
     equipmentForm.classList.add('hidden');
     equipmentEdit.setAttribute('aria-expanded', 'false');
     showEquipmentError();
     if (restoreFocus) equipmentEdit.focus();
   }
-
-  function restoreEquipmentForm() {
-    if (!equipmentAssignment) return;
-    equipmentAssignment = null;
-    equipmentSave.disabled = equipmentCancel.disabled = false;
-    equipmentEditor.append(equipmentForm);
-    closeEquipmentForm(false);
-    byId('dispatchEquipmentAssignmentDriver').textContent = '';
-  }
-
-  function activeEquipment(selection) {
-    if (equipmentAssignment === selection) return assignmentDialog.open && currentUser === selection.user;
-    return sameAdmin(selection);
-  }
-
-  assignmentDialog.addEventListener('cancel',event => { if (equipmentSave.disabled) event.preventDefault(); });
-  assignmentDialog.addEventListener('close',() => { if (!assignmentDialog.open) restoreEquipmentForm(); });
 
   equipmentEdit.addEventListener('click', () => {
     if (!view?.profile.can_edit_equipment || equipmentSave.disabled) return;
@@ -285,10 +266,10 @@ const companyDriverTools = (() => {
     showEquipmentError();
   });
   byId('companyDriverEquipmentSearch').addEventListener('click', () => {
-    const selection = equipmentAssignment || view;
+    const selection = view;
     if (!selection?.profile.can_edit_equipment || equipmentSave.disabled) return;
     void fleetEquipment.openPicker(selection.fleet, unit => {
-      if (!activeEquipment(selection)) return;
+      if (!sameAdmin(selection)) return;
       equipmentForm.elements.namedItem(unit.equipment_type + '_number').value = unit.unit_number;
       if (unit.equipment_type === 'trailer') {
         trailerType.value = 'fleet';
@@ -301,7 +282,7 @@ const companyDriverTools = (() => {
 
   equipmentForm.addEventListener('submit', async event => {
     event.preventDefault();
-    const selection = equipmentAssignment || view;
+    const selection = view;
     if (!selection?.profile.can_edit_equipment || !selection.dispatchDriverId || equipmentSave.disabled) return;
     const { truck_number, trailer_number = '', trailer_type, bobtail } = Object.fromEntries(new FormData(equipmentForm));
     if (trailer_number.trim() && trailer_number.trim().toLowerCase() !== 'bobtail' && !trailer_type) {
@@ -320,16 +301,15 @@ const companyDriverTools = (() => {
         expected_trailer_type: assigned_trailer_type ?? null
       });
       if (error) throw error;
-      if (!activeEquipment(selection)) return;
+      if (!sameAdmin(selection)) return;
       selection.profile = profile;
-      if (selection === equipmentAssignment) void fleetDispatchApp.reload();
-      else paintQuickReference(profile);
+      paintQuickReference(profile);
       closeEquipmentForm();
       showToast('Truck and trailer saved.');
     } catch (error) {
-      if (activeEquipment(selection)) showEquipmentError(error.message || 'Could not save the truck and trailer.');
+      if (sameAdmin(selection)) showEquipmentError(error.message || 'Could not save the truck and trailer.');
     } finally {
-      if (activeEquipment(selection)) equipmentSave.disabled = equipmentCancel.disabled = false;
+      if (sameAdmin(selection)) equipmentSave.disabled = equipmentCancel.disabled = false;
     }
   });
 
@@ -373,7 +353,9 @@ const companyDriverTools = (() => {
       let recordsRestricted = false;
       for (const control of adminSections) {
         const section = control.dataset.companyDriverSection;
-        const canOpen = allowed.has(sectionPermission(section));
+        const canOpen = section === 'equipment'
+          ? profile.can_edit_equipment || Boolean(profile.truck_equipment_id || profile.trailer_equipment_id)
+          : allowed.has(sectionPermission(section));
         const record = profileRecordTabs.has(section);
         control.disabled = !canOpen;
         control.classList.toggle('hidden', !canOpen && !record);
@@ -393,30 +375,18 @@ const companyDriverTools = (() => {
     }
   }
 
-  async function openRoster(driver, fleet, fromEquipment = false) {
+  async function openRoster(driver, fleet) {
     const user = currentUser;
     const role = accountTypeFor(user);
     if (!fleet || !['fleet','employee'].includes(role)) return;
     const request = {};
     rosterRequest = request;
-    const source = fromEquipment ? 'equipment' : 'drivers';
     const current = () => rosterRequest === request && user === currentUser &&
-      byId('fleetWorkspace').classList.contains('active') && !byId('dispatch-panel-' + source).classList.contains('hidden');
+      byId('fleetWorkspace').classList.contains('active') && !byId('dispatch-panel-drivers').classList.contains('hidden');
     try {
       const profile = await profileRequest('overview', fleet, { roster_driver: driver.id });
       if (!current()) return;
-      if (!fromEquipment) return openAdmin(profile,'dispatch',profile,fleet);
-      if (!profile.can_edit_equipment) return showToast('You do not have access to edit this equipment assignment.');
-      if (assignmentDialog.open) return;
-      equipmentAssignment = {user,fleet,profile,dispatchDriverId:driver.id};
-      byId('dispatchEquipmentAssignmentDriver').textContent = driver.name;
-      byId('dispatchEquipmentAssignmentBody').append(equipmentForm);
-      equipmentSave.disabled = equipmentCancel.disabled = false;
-      showEquipmentError();
-      fillEquipmentForm(profile);
-      equipmentForm.classList.remove('hidden');
-      assignmentDialog.showModal();
-      byId('companyDriverTruckNumber').focus();
+      return openAdmin(profile,'dispatch',profile,fleet);
     } catch (error) {
       if (current()) showToast(error.message || 'Could not open the driver profile.');
     } finally { if (rosterRequest === request) rosterRequest = null; }
@@ -1068,7 +1038,7 @@ const companyDriverTools = (() => {
     for (const id of ['companyDriverAdminContent','companyDriverAdminSummary','companyDriverAdminMessage',
       'companyDriverAdminPaySettings','companyDriverHistoryMore','companyDriverBolsMore','companyDriverPayForm',
       'companyDriverAdminClockPanel','companyDriverReviewIssue']) byId(id).classList.add('hidden');
-    for (const id of ['companyDriverAdminFacts','companyDriverCompanyFacts','companyDriverHistoryList','companyDriverBolsList',
+    for (const id of ['companyDriverAdminFacts','companyDriverCompanyFacts','companyDriverAssignedEquipment','companyDriverHistoryList','companyDriverBolsList',
       'companyDriverHistoryStatus','companyDriverBolsStatus','companyDriverAdminPresence','companyDriverAdminPayList',
       'companyDriverDraftSettlements','companyDriverPayStatusRows']) byId(id).replaceChildren();
     for (const container of document.querySelectorAll('[data-driver-profile-files]')) container.replaceChildren();
@@ -1861,7 +1831,6 @@ const companyDriverTools = (() => {
   }
 
   function reset() {
-    if (equipmentAssignment) closeEquipmentForm(false);
     byId('payrollBolReviewDialog').close();
     view = null; payroll = null; payrollOrigin = null; payrollRequest = null;
     fuelRequest = null; payrollSection = null;

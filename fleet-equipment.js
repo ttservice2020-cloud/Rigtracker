@@ -70,29 +70,9 @@ const fleetEquipment = (() => {
       ? 'No matching equipment.' : 'No trucks or trailers saved.';
   }
 
-  function renderAssignments() {
-    const selection = workspace;
-    if (!selection?.editDriver) return;
-    const query = byId('fleetEquipmentDriverSearch').value;
-    const cards = selection.drivers.filter(row => row.link_active !== false &&
-      matches(query, [row.name, row.assigned_truck_number, row.assigned_trailer_number])).map(row => {
-      const card = element('article', '', 'dispatch-load-row');
-      const text = element('div');
-      text.append(element('strong', row.name), element('p',
-        'Truck ' + (row.assigned_truck_number || '—') + ' · Trailer ' + (row.assigned_trailer_number || '—'), 'muted'));
-      const actions = element('div','','dispatch-actions');
-      if (selection.viewDriverLoads) actions.append(button('View Loads', () => selection.viewDriverLoads(row)));
-      actions.append(button('Edit Truck & Trailer', () => selection.editDriver(row)));
-      card.append(text,actions);
-      return card;
-    });
-    byId('fleetEquipmentDriverList').replaceChildren(...(cards.length ? cards : [element('p', 'No drivers found.', 'muted')]));
-  }
-
   function setDrivers(fleet, rows) {
     if (workspace?.fleet !== fleet) return;
-    if (workspace.editDriver) workspace.drivers = rows;
-    renderAssignments();
+    if (workspace.canOpenLoads) workspace.drivers = rows;
     renderFacts();
     void refreshInventory(workspace);
     if (workspace.selection?.row?.equipment_type === 'trailer') void loadTrailerActivity(workspace, workspace.selection);
@@ -117,7 +97,7 @@ const fleetEquipment = (() => {
     }
     if (tab === 'documents') void loadDocuments(workspace, workspace.selection);
     if (tab === 'maintenance') void loadMaintenance(workspace, workspace.selection);
-    if (tab === 'history') void loadTrailerActivity(workspace, workspace.selection, true);
+    if (tab === 'history') void loadUsage(workspace, workspace.selection);
   }
 
   function renderFacts() {
@@ -161,10 +141,11 @@ const fleetEquipment = (() => {
     byId('fleetEquipmentDocsTab').classList.toggle('hidden', !row);
     byId('fleetEquipmentMaintenanceTab').classList.toggle('hidden', !row);
     const trailer = row?.equipment_type === 'trailer';
-    byId('fleetEquipmentHistoryTab').classList.toggle('hidden', !trailer);
+    byId('fleetEquipmentHistoryTab').classList.toggle('hidden', !row);
     trailerPosition.classList.toggle('hidden', !trailer);
     trailerPosition.replaceChildren();
     byId('fleetEquipmentHistoryList').replaceChildren();
+    byId('fleetEquipmentPastDrivers').replaceChildren();
     byId('fleetEquipmentHistoryMore').classList.add('hidden');
     const issue = byId('fleetEquipmentOpenIssue');
     issue.replaceChildren();
@@ -172,7 +153,7 @@ const fleetEquipment = (() => {
     byId('fleetEquipmentTitle').textContent = row ? labels[row.equipment_type] + ' ' + row.unit_number : 'Add Equipment';
     record.classList.remove('hidden');
     renderFacts();
-    showTab('details');
+    showTab(row ? 'history' : 'details');
     if (row) void loadMaintenance(workspace, workspace.selection);
     if (trailer) void loadTrailerActivity(workspace, workspace.selection);
     saveFeedback();
@@ -209,7 +190,7 @@ const fleetEquipment = (() => {
       selection.saving = false;
       edit(result.data, selection.back);
       showToast('Equipment saved.');
-      if (scope.editDriver) void fleetDispatchApp.reload();
+      if (scope.canOpenLoads) void fleetDispatchApp.reload();
     } catch (error) {
       if (active(scope, selection)) saveFeedback(error.code === '23505'
         ? 'That VIN or unit number is already saved for this fleet.' : error.message || 'Could not save the equipment.');
@@ -249,37 +230,52 @@ const fleetEquipment = (() => {
     trailerPosition.replaceChildren(...rows);
   }
 
-  async function loadTrailerActivity(scope, selection, showHistory = false, more = false) {
+  async function loadTrailerActivity(scope, selection) {
+    try {
+      const { data, error } = await supabaseClient.rpc('fleet_trailer_activity', { target_equipment: selection.id });
+      if (error) throw error;
+      if (active(scope, selection)) renderTrailerPosition(data, scope.canOpenLoads);
+    } catch {
+      if (active(scope, selection) && !trailerPosition.childElementCount) {
+        trailerPosition.textContent = 'Could not load the trailer’s last reported location.';
+      }
+    }
+  }
+
+  async function loadUsage(scope, selection, more = false) {
+    if (!selection?.row || selection.loadingHistory) return;
     const cursor = more && selection.historyCursor;
+    if (more && !cursor) return;
     const args = { target_equipment: selection.id };
     if (cursor) Object.assign(args, { before_time: cursor.updated_at, before_load: cursor.id });
     const status = byId('fleetEquipmentHistoryStatus');
     const next = byId('fleetEquipmentHistoryMore');
     const history = byId('fleetEquipmentHistoryList');
-    if (showHistory) {
-      status.textContent = 'Loading trailer loads…';
-      next.disabled = true;
-      if (!more) history.replaceChildren();
+    const drivers = byId('fleetEquipmentPastDrivers');
+    selection.loadingHistory = next.disabled = true;
+    status.textContent = 'Loading usage for unit ' + selection.row.unit_number + '…';
+    if (!more) {
+      history.replaceChildren();
+      drivers.replaceChildren();
+      next.classList.add('hidden');
     }
     try {
-      const { data, error } = await supabaseClient.rpc('fleet_trailer_activity', args);
+      const { data, error } = await supabaseClient.rpc('fleet_equipment_usage', args);
       if (error) throw error;
       if (!active(scope, selection)) return;
-      renderTrailerPosition(data, Boolean(scope.editDriver));
-      if (showHistory) {
-        const rows = data.history.slice(0, 25);
-        selection.historyCursor = rows.at(-1);
-        history.append(...rows.map(load => proControl(load, Boolean(scope.editDriver))));
-        next.classList.toggle('hidden', data.history.length <= 25);
-        status.textContent = history.childElementCount ? '' : 'No previous loads for this trailer.';
-      }
+      if (!more) drivers.replaceChildren(...(data.drivers.length
+        ? data.drivers.map(driver => element('li', driver.name))
+        : [element('li', 'No past drivers recorded for this unit.', 'muted')]));
+      const rows = data.loads.slice(0, 25);
+      selection.historyCursor = rows.at(-1);
+      history.append(...rows.map(load => proControl(load, scope.canOpenLoads)));
+      next.classList.toggle('hidden', data.loads.length <= 25);
+      status.textContent = history.childElementCount ? '' : 'No loads recorded for this unit.';
     } catch (error) {
-      if (active(scope, selection)) {
-        if (showHistory) status.textContent = error.message || 'Could not load trailer history.';
-        else if (!trailerPosition.childElementCount) trailerPosition.textContent = 'Could not load the trailer’s last reported location.';
-      }
+      if (active(scope, selection)) status.textContent = error.message || 'Could not load usage for this unit.';
     } finally {
-      if (showHistory && active(scope, selection)) next.disabled = false;
+      selection.loadingHistory = false;
+      if (active(scope, selection)) next.disabled = false;
     }
   }
 
@@ -482,20 +478,18 @@ const fleetEquipment = (() => {
     } finally { scope.loading = false; }
   }
 
-  async function open(fleet, drivers, editDriver, canMaintain, viewDriverLoads) {
-    const scope = workspace = { user: currentUser, fleet, rows: [], drivers, editDriver, canMaintain, viewDriverLoads };
+  async function open(fleet, drivers, canOpenLoads, canMaintain) {
+    const scope = workspace = { user: currentUser, fleet, rows: [], drivers, canOpenLoads, canMaintain };
     record.classList.add('hidden');
-    byId('fleetEquipmentDriverAssignments').classList.toggle('hidden', !editDriver);
-    byId('fleetEquipmentSearch').value = byId('fleetEquipmentDriverSearch').value = '';
+    byId('fleetEquipmentSearch').value = '';
     byId('fleetEquipmentList').replaceChildren();
     byId('fleetEquipmentAdd').classList.add('hidden');
     byId('fleetEquipmentSave').disabled = false;
     const status = byId('fleetEquipmentStatus');
     status.textContent = 'Loading equipment…';
-    renderAssignments();
     await refreshInventory(scope);
     if (active(scope)) byId('fleetEquipmentAdd').classList.remove('hidden');
-    if (!editDriver) {
+    if (!canOpenLoads) {
       const { data } = await supabaseClient.rpc('fleet_equipment_assignments', { target_fleet: fleet });
       if (active(scope) && data) {
         scope.drivers = data;
@@ -518,19 +512,18 @@ const fleetEquipment = (() => {
   function reset() {
     workspace = pick = null;
     if (picker.open) picker.close();
-    for (const id of ['fleetEquipmentList','fleetEquipmentDriverList','fleetEquipmentDocsList','fleetEquipmentPickerList'])
+    for (const id of ['fleetEquipmentList','fleetEquipmentPastDrivers','fleetEquipmentHistoryList','fleetEquipmentDocsList','fleetEquipmentPickerList'])
       byId(id).replaceChildren();
   }
 
   byId('fleetEquipmentAdd').addEventListener('click', () => edit());
   byId('fleetEquipmentSearch').addEventListener('input', () => { if (workspace) renderList(); });
-  byId('fleetEquipmentDriverSearch').addEventListener('input', renderAssignments);
   byId('fleetEquipmentDetailsTab').addEventListener('click', () => showTab('details'));
   byId('fleetEquipmentDocsTab').addEventListener('click', () => showTab('documents'));
   byId('fleetEquipmentMaintenanceTab').addEventListener('click', () => showTab('maintenance'));
   byId('fleetEquipmentHistoryTab').addEventListener('click', () => showTab('history'));
   byId('fleetEquipmentHistoryMore').addEventListener('click', () =>
-    void loadTrailerActivity(workspace, workspace.selection, true, true));
+    void loadUsage(workspace, workspace.selection, true));
   maintenanceForm.addEventListener('submit', event => {
     event.preventDefault();
     const note = maintenanceForm.elements.note.value.trim();
