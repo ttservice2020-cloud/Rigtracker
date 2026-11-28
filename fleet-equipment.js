@@ -97,7 +97,12 @@ const fleetEquipment = (() => {
       byId(control).setAttribute('aria-pressed', String(tab === key));
     }
     if (tab === 'documents') void loadDocuments(workspace, workspace.selection);
-    if (tab === 'maintenance') void loadMaintenance(workspace, workspace.selection);
+    if (tab === 'maintenance') {
+      const selection = workspace?.selection;
+      if (!selection?.row) return;
+      void loadMaintenance(workspace, selection);
+      void annualDotInspections.showWorkOrders(selection.id, byId('fleetEquipmentWorkOrders'));
+    }
     if (tab === 'annual-dot') {
       const scope = workspace;
       const selection = scope?.selection;
@@ -154,7 +159,8 @@ const fleetEquipment = (() => {
     byId('fleetEquipmentDocsTab').classList.toggle('hidden', !row);
     byId('fleetEquipmentMaintenanceTab').classList.toggle('hidden', !row);
     byId('fleetEquipmentAnnualDotTab').classList.toggle('hidden', !row);
-    annualDot.replaceChildren();
+    annualDotInspections.clear(annualDot);
+    annualDotInspections.clear(byId('fleetEquipmentWorkOrders'));
     const trailer = row?.equipment_type === 'trailer';
     historyPanel.open = Boolean(row);
     historyPanel.classList.toggle('hidden', !row);

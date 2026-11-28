@@ -1,5 +1,7 @@
 .annual-dot-dialog{width:min(760px,calc(100% - 24px));max-height:92dvh;overflow:auto}
 .annual-dot-form{display:grid;gap:14px}
+.annual-dot-work-orders{margin-bottom:16px}
+.annual-dot-work-order-form{margin-top:16px}
 .annual-dot-form fieldset{min-width:0;border:1px solid #2b4059;border-radius:8px;padding:10px;margin:0}
 .annual-dot-form legend{font-weight:700;padding:0 4px}
 .annual-dot-item{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:5px 0}

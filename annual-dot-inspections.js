@@ -44,13 +44,27 @@ const annualDotInspections = (() => {
     return data;
   }
 
+  async function workOrderRequest(action,equipment,report,notes) {
+    const {data,error} = await supabaseClient.rpc('annual_dot_work_orders',{
+      action,target_equipment:equipment,...(report ? {target_report:report} : {}),
+      ...(notes ? {notes} : {})
+    });
+    if (error) throw error;
+    return data;
+  }
+
   function active(view) {
     return currentUser === view.user && views.get(view.host) === view;
   }
 
+  function clear(host) {
+    views.delete(host);
+    host.replaceChildren();
+  }
+
   async function show(equipmentId,host,onSaved) {
     if (!equipmentId || !host || !currentUser) return;
-    const view = {equipmentId,host,onSaved,user:currentUser};
+    const view = {equipmentId,host,onSaved,user:currentUser,refresh:() => show(equipmentId,host,onSaved)};
     views.set(host,view);
     host.replaceChildren(element('p','Loading annual DOT inspections…','muted'));
     try {
@@ -66,9 +80,12 @@ const annualDotInspections = (() => {
       for (const report of data.reports) {
         const row = element('article','','dispatch-load-row');
         const details = element('div');
-        details.append(element('strong',(report.test ? 'Test · ' : '')+report.date+' · '+results[report.result]));
+        const order = report.work_order_number;
+        details.append(element('strong',(report.test ? 'Test · ' : '')+
+          (order ? 'Work order #'+order+' · ' : '')+report.date+' · '+results[report.result]));
         details.append(element('p',report.inspector,'muted'));
-        row.append(details,button('View report',() => void openReport(view,report.id)));
+        row.append(details,order ? button('View work order',() => void openWorkOrder(view,report.id)) :
+          button('View report',() => void openReport(view,report.id)));
         list.append(row);
       }
       if (!data.reports.length) list.append(element('p','No annual DOT reports saved for this unit.','muted'));
@@ -81,6 +98,93 @@ const annualDotInspections = (() => {
   function openDialog(heading) {
     title.textContent = heading;
     if (!dialog.open) dialog.showModal();
+  }
+
+  async function showWorkOrders(equipmentId,host) {
+    if (!equipmentId || !host || !currentUser) return;
+    const view = {equipmentId,host,user:currentUser,refresh:() => showWorkOrders(equipmentId,host)};
+    views.set(host,view);
+    host.replaceChildren(element('h3','Inspection work orders'),element('p','Loading work orders…','muted'));
+    try {
+      const orders = await workOrderRequest('list',equipmentId);
+      if (!active(view)) return;
+      const list = element('div','','dispatch-load-list');
+      for (const order of orders) {
+        const row = element('article','','dispatch-load-row');
+        const details = element('div');
+        details.append(element('strong',(order.test ? 'Test work order #' : 'Work order #')+order.number),
+          element('p',(order.completed_at ? 'Repairs completed' : 'Open')+' · '+order.inspection_date,'muted'));
+        row.append(details,button('View work order',() => void openWorkOrder(view,order.report_id)));
+        list.append(row);
+      }
+      if (!orders.length) list.append(element('p','No inspection work orders for this unit.','muted'));
+      host.replaceChildren(element('h3','Inspection work orders'),list);
+    } catch (error) {
+      if (active(view)) host.replaceChildren(element('h3','Inspection work orders'),
+        element('p',error.message || 'Could not load work orders.','dispatch-form-issues'));
+    }
+  }
+
+  async function openWorkOrder(view,reportId) {
+    if (!active(view) || pendingSave) return;
+    const token = dialogRequest = {};
+    openDialog('Inspection work order');
+    content.replaceChildren(element('p','Loading work order…','muted'));
+    try {
+      const order = await workOrderRequest('get',view.equipmentId,reportId);
+      if (!active(view) || token !== dialogRequest || !dialog.open) return;
+      paintWorkOrder(view,order);
+    } catch (error) {
+      if (active(view) && token === dialogRequest && dialog.open) content.replaceChildren(
+        element('p',error.message || 'Could not load this work order.','dispatch-form-issues'));
+    }
+  }
+
+  function paintWorkOrder(view,order) {
+    title.textContent = (order.test ? 'Test work order #' : 'Work order #')+order.number+' · Unit '+order.unit_number;
+    const details = element('section');
+    details.innerHTML = facts([['Status',order.completed_at ? 'Repairs completed' : 'Open'],
+      ['Unit',order.unit_number],['Inspection date',order.inspection_date],['Inspector',order.inspector]]);
+    const items = element('ul');
+    for (const item of order.failed_items) items.append(element('li',item.group+' · '+item.name));
+    details.append(element('h3','Items needing repair'),items,element('h3','Defect notes'),
+      element('p',order.defects,'annual-dot-notes'),
+      button(order.test ? 'View test inspection' : 'View signed inspection',() => void openReport(view,order.report_id)));
+    if (order.repair_notes) details.append(element('h3','Repairs performed'),element('p',order.repair_notes,'annual-dot-notes'));
+    content.replaceChildren(details);
+    if (!order.can_complete) return;
+
+    const form = element('form','','annual-dot-form annual-dot-work-order-form');
+    form.innerHTML = '<div class="field"><label>Repairs performed<textarea name="notes" maxlength="4000" rows="3" required></textarea></label></div>'+
+      '<p data-work-order-status class="muted" role="status"></p><button class="primary-btn" type="submit">Mark repairs completed</button>';
+    form.addEventListener('submit',event => {
+      event.preventDefault();
+      void completeWorkOrder(view,order,form);
+    });
+    content.append(form);
+  }
+
+  async function completeWorkOrder(view,order,form) {
+    if (!active(view) || pendingSave) return;
+    const token = pendingSave = {};
+    const status = form.querySelector('[data-work-order-status]');
+    const control = form.querySelector('[type="submit"]');
+    control.disabled = close.disabled = true;
+    status.textContent = 'Saving repairs…';
+    try {
+      const completed = await workOrderRequest('complete',view.equipmentId,order.report_id,form.elements.notes.value);
+      if (!active(view)) return;
+      paintWorkOrder(view,completed);
+      showToast('Repairs marked completed.');
+      dialog.addEventListener('close',() => { if (active(view)) void view.refresh(); },{once:true});
+    } catch (error) {
+      if (active(view)) status.textContent = error.message || 'Could not complete this work order.';
+    } finally {
+      if (pendingSave === token) {
+        pendingSave = null;
+        control.disabled = close.disabled = false;
+      }
+    }
   }
 
   function readingSection(section) {
@@ -162,6 +266,13 @@ const annualDotInspections = (() => {
       const add = event.target.closest('[data-add-reading]');
       if (add) addReading(add.dataset.addReading,add.parentElement);
     });
+    form.addEventListener('change',event => {
+      if (!event.target.matches('.annual-dot-item select')) return;
+      const needsRepair = Boolean(form.querySelector('.annual-dot-item option[value="repair"]:checked'));
+      form.querySelector('[type="submit"]').textContent = needsRepair
+        ? (test ? 'Create test work order' : 'Sign and create work order')
+        : (test ? 'Save test report' : 'Sign and save inspection');
+    });
     form.addEventListener('submit',event => {
       event.preventDefault();
       void submit(view,form,report);
@@ -182,8 +293,10 @@ const annualDotInspections = (() => {
       if (!active(view)) return;
       dialog.close();
       view.onSaved?.(data);
-      void show(view.equipmentId,view.host,view.onSaved);
-      showToast(form.dataset.test === 'true' ? 'Annual DOT test report saved.' : 'Annual DOT inspection saved.');
+      void view.refresh();
+      showToast(data.work_order_number
+        ? (form.dataset.test === 'true' ? 'Test work order #' : 'Repair work order #')+data.work_order_number+' created.'
+        : (form.dataset.test === 'true' ? 'Annual DOT test report saved.' : 'Annual DOT inspection saved.'));
     } catch (error) {
       if (active(view)) status.textContent = error.message || 'Could not save this inspection.';
     } finally {
@@ -300,10 +413,7 @@ const annualDotInspections = (() => {
   byId('mechanicAnnualDotUnit').addEventListener('change',event => {
     const host = byId('mechanicAnnualDotHistory');
     if (event.target.value) void show(event.target.value,host);
-    else {
-      views.delete(host);
-      host.replaceChildren();
-    }
+    else clear(host);
   });
   close.addEventListener('click',() => { if (!pendingSave) dialog.close(); });
   dialog.addEventListener('cancel',event => { if (pendingSave) event.preventDefault(); });
@@ -312,13 +422,12 @@ const annualDotInspections = (() => {
   function reset() {
     mechanicRequest = dialogRequest = pendingSave = null;
     close.disabled = false;
-    views.delete(byId('fleetEquipmentAnnualDot'));
-    views.delete(byId('mechanicAnnualDotHistory'));
-    byId('fleetEquipmentAnnualDot').replaceChildren();
-    byId('mechanicAnnualDotHistory').replaceChildren();
+    clear(byId('fleetEquipmentAnnualDot'));
+    clear(byId('fleetEquipmentWorkOrders'));
+    clear(byId('mechanicAnnualDotHistory'));
     if (dialog.open) dialog.close();
     clearPrint();
   }
 
-  return {show,openMechanic,reset};
+  return {show,showWorkOrders,openMechanic,clear,reset};
 })();
