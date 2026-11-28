@@ -6,6 +6,7 @@ const fleetEquipment = (() => {
   const editDetails = byId('fleetEquipmentEdit');
   const documents = byId('fleetEquipmentDocs');
   const maintenance = byId('fleetEquipmentMaintenance');
+  const annualDot = byId('fleetEquipmentAnnualDot');
   const historyPanel = byId('fleetEquipmentHistory');
   const trailerPosition = byId('fleetEquipmentTrailerPosition');
   const maintenanceForm = byId('fleetEquipmentMaintenanceForm');
@@ -90,12 +91,26 @@ const fleetEquipment = (() => {
 
   function showTab(tab) {
     for (const [key, panel, control] of [['details', details, 'fleetEquipmentDetailsTab'],
-      ['documents', documents, 'fleetEquipmentDocsTab'], ['maintenance', maintenance, 'fleetEquipmentMaintenanceTab']]) {
+      ['documents', documents, 'fleetEquipmentDocsTab'], ['maintenance', maintenance, 'fleetEquipmentMaintenanceTab'],
+      ['annual-dot', annualDot, 'fleetEquipmentAnnualDotTab']]) {
       panel.classList.toggle('hidden', tab !== key);
       byId(control).setAttribute('aria-pressed', String(tab === key));
     }
     if (tab === 'documents') void loadDocuments(workspace, workspace.selection);
     if (tab === 'maintenance') void loadMaintenance(workspace, workspace.selection);
+    if (tab === 'annual-dot') {
+      const scope = workspace;
+      const selection = scope?.selection;
+      if (!selection?.row) return;
+      void annualDotInspections.show(selection.id,annualDot,data => {
+        if (!active(scope,selection)) return;
+        selection.row.inspection_date = data.inspection_date;
+        selection.row.updated_at = data.updated_at;
+        detailsForm.elements.namedItem('inspection_date').value = data.inspection_date || '';
+        renderFacts();
+        void refreshInventory(scope);
+      });
+    }
   }
 
   function renderFacts() {
@@ -138,6 +153,8 @@ const fleetEquipment = (() => {
     byId('fleetEquipmentDocsStatus').textContent = '';
     byId('fleetEquipmentDocsTab').classList.toggle('hidden', !row);
     byId('fleetEquipmentMaintenanceTab').classList.toggle('hidden', !row);
+    byId('fleetEquipmentAnnualDotTab').classList.toggle('hidden', !row);
+    annualDot.replaceChildren();
     const trailer = row?.equipment_type === 'trailer';
     historyPanel.open = Boolean(row);
     historyPanel.classList.toggle('hidden', !row);
@@ -536,6 +553,7 @@ const fleetEquipment = (() => {
   byId('fleetEquipmentDetailsTab').addEventListener('click', () => showTab('details'));
   byId('fleetEquipmentDocsTab').addEventListener('click', () => showTab('documents'));
   byId('fleetEquipmentMaintenanceTab').addEventListener('click', () => showTab('maintenance'));
+  byId('fleetEquipmentAnnualDotTab').addEventListener('click', () => showTab('annual-dot'));
   historyPanel.addEventListener('toggle', () => {
     const selection = workspace?.selection;
     if (historyPanel.open && !selection?.historyLoaded) void loadUsage(workspace, selection);

@@ -356,6 +356,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 #companySignupFields{border:0;padding:0;margin:0;min-inline-size:0}
 </style>
 <link rel="stylesheet" href="./dispatch.css?v=load-history-1">
+<link rel="stylesheet" href="./annual-dot-inspections.css?v=1">
 <link rel="stylesheet" href="./driver-app.css?v=hazmat-1">
 <link rel="stylesheet" href="./office-tools.css?v=withholding-forms-1">
 </head>
@@ -1094,6 +1095,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
           <button class="outline" id="fleetEquipmentDetailsTab" type="button" aria-pressed="true" aria-controls="fleetEquipmentDetails">Details</button>
           <button class="outline hidden" id="fleetEquipmentDocsTab" type="button" aria-pressed="false" aria-controls="fleetEquipmentDocs">Documents</button>
           <button class="outline hidden" id="fleetEquipmentMaintenanceTab" type="button" aria-pressed="false" aria-controls="fleetEquipmentMaintenance">Maintenance</button>
+          <button class="outline hidden" id="fleetEquipmentAnnualDotTab" type="button" aria-pressed="false" aria-controls="fleetEquipmentAnnualDot">Annual DOT Inspections</button>
          </nav>
          <div id="fleetEquipmentDetails" class="company-driver-equipment-form">
           <button class="outline hidden" id="fleetEquipmentEdit" type="button" aria-expanded="false" aria-controls="fleetEquipmentDetailsForm">Edit Details</button>
@@ -1129,6 +1131,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
           <p class="muted" id="fleetEquipmentMaintenanceStatus" role="status"></p>
           <div class="dispatch-load-list" id="fleetEquipmentMaintenanceList"></div>
          </div>
+         <div class="hidden" id="fleetEquipmentAnnualDot"></div>
          <footer class="hidden" id="fleetEquipmentTrailerPosition"></footer>
          <details class="fleet-equipment-usage hidden" id="fleetEquipmentHistory">
           <summary>Usage &amp; Loads</summary>
@@ -1327,6 +1330,15 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    </div>
   </div>
  </section>
+ <section id="mechanicAnnualDotPage" class="page fleet-account-page" aria-labelledby="mechanicAnnualDotTitle">
+  <div class="page-head"><div><button class="back" type="button" onclick="showPage('rigTrackerProfilePage')">← Back to Profile</button>
+   <h1 id="mechanicAnnualDotTitle">Annual DOT Inspections</h1></div></div>
+  <section class="panel">
+   <div class="field"><label for="mechanicAnnualDotUnit">Equipment unit</label><select id="mechanicAnnualDotUnit" disabled></select></div>
+   <p id="mechanicAnnualDotStatus" class="muted" role="status"></p>
+   <div id="mechanicAnnualDotHistory"></div>
+  </section>
+ </section>
  <section id="rigTrackerProfilePage" class="page fleet-account-page">
    <div class="page-head"><div>
     <button class="back hidden" id="rigTrackerProfileBack" type="button" onclick="showPage('dashboardPage')">← Back to Dashboard</button>
@@ -1346,6 +1358,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
       <button class="outline" type="button" id="companyDriverMessagesButton" onclick="companyMessaging.open()">Messages</button>
      </div>
      <button class="outline hidden" id="mechanicMessagesButton" type="button" onclick="companyMessaging.open()">Messages</button>
+     <button class="outline hidden" id="mechanicAnnualDotButton" type="button" onclick="annualDotInspections.openMechanic()">Annual DOT Inspections</button>
      <button class="outline" type="button" data-install-app>Install App</button>
     </div>
     <section class="panel hidden" id="driverPushSettings">
@@ -2193,8 +2206,15 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch.js?v=equipment-usage-1"></script>
-<script src="./linked-profiles.js?v=owner-op-tools-1"></script>
-<script src="./fleet-equipment.js?v=equipment-usage-drivers-1"></script>
+<script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1"></script>
+<dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
+ <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
+ <div id="annualDotDialogContent"></div>
+</dialog>
+<div id="annualDotPrint"></div>
+<script src="./annual-dot-checklist.js?v=1"></script>
+<script src="./annual-dot-inspections.js?v=1"></script>
+<script src="./fleet-equipment.js?v=annual-dot-1"></script>
 <script src="./payroll-tax-jurisdictions.js?v=2"></script>
 <script src="./payroll-tax-new-york.js?v=2"></script>
 <script src="./payroll-tax-arkansas-low.js?v=1"></script>
@@ -2457,6 +2477,7 @@ async function signOut({remindClock=false}={}){
   adminFleetId=null;
   fleetDispatchApp.reset();
   fleetEquipment.reset();
+ annualDotInspections.reset();
   fleetLoadState='loading';
   document.getElementById('fleetSetupForm').reset();
   document.getElementById('newEmployeeForm').reset();

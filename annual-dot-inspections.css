@@ -1,0 +1,36 @@
+.annual-dot-dialog{width:min(760px,calc(100% - 24px));max-height:92dvh;overflow:auto}
+.annual-dot-form{display:grid;gap:14px}
+.annual-dot-form fieldset{min-width:0;border:1px solid #2b4059;border-radius:8px;padding:10px;margin:0}
+.annual-dot-form legend{font-weight:700;padding:0 4px}
+.annual-dot-item{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:5px 0}
+.annual-dot-item select{width:auto;min-width:8.25rem;flex:0 1 10rem}
+.annual-dot-form .field label{display:grid;gap:5px;min-width:0}
+.annual-dot-attestation{display:flex;align-items:flex-start;gap:10px}
+.annual-dot-attestation input{width:auto;flex:none;margin-top:4px}
+.annual-dot-readings{margin:8px 0}
+.annual-dot-reading{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0;padding:10px;border:1px solid #2b4059;border-radius:8px}
+.annual-dot-reading button,.annual-dot-form>button{justify-self:start;align-self:start}
+.annual-dot-paper dl{margin-bottom:14px}
+.annual-dot-table{width:100%;border-collapse:collapse;margin-bottom:12px}
+.annual-dot-table th,.annual-dot-table td{border:1px solid #46596d;text-align:left;padding:4px 7px}
+.annual-dot-table .annual-dot-group th{background:#192c42}
+.annual-dot-notes{white-space:pre-wrap}
+.annual-dot-test{font-weight:700;border:1px solid currentColor;padding:7px}
+.annual-dot-square{display:inline-block;width:9pt;height:9pt;border:1px solid currentColor;vertical-align:middle}
+.annual-dot-blank-line{height:16pt;border-bottom:1px solid currentColor}
+#annualDotPrint{display:none}
+@media print{
+ body.printing-annual-dot{background:white!important;color:black!important}
+ body.printing-annual-dot>*:not(#annualDotPrint){display:none!important}
+ body.printing-annual-dot #annualDotPrint{display:block!important;background:white;color:black}
+ body.printing-annual-dot #annualDotDialog::backdrop{display:none!important}
+ #annualDotPrint .annual-dot-paper{font-size:9.5pt}
+ #annualDotPrint h2,#annualDotPrint h3{break-after:avoid}
+ #annualDotPrint dl div{padding:3pt;border:1px solid #aaa;background:white;break-inside:avoid}
+ #annualDotPrint dl dt,#annualDotPrint dl dd{color:black}
+ #annualDotPrint thead{display:table-header-group}
+ #annualDotPrint tr{break-inside:avoid}
+ #annualDotPrint .annual-dot-group{break-after:avoid}
+ #annualDotPrint .annual-dot-group th{background:#eef1f5;color:black}
+ #annualDotPrint td,#annualDotPrint th{color:black;padding:2px 4px;border-color:#8c959f}
+}

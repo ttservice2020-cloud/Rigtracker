@@ -255,6 +255,7 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  document.getElementById('companyDriverPayButton')?.classList.toggle('hidden',!driver);
  document.getElementById('ownDriverTaxButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
  document.getElementById('mechanicMessagesButton')?.classList.toggle('hidden',role!=='mechanic');
+ document.getElementById('mechanicAnnualDotButton')?.classList.toggle('hidden',role!=='mechanic');
  document.getElementById('profileDriverLoadsButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
  title.textContent=driver?'Company Driver Dashboard':role==='mechanic'?'Mechanic Dashboard':'RigTracker Profile';
  document.getElementById('rigTrackerProfileBack').classList.toggle('hidden',role!=='driver');
