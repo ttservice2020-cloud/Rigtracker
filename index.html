@@ -201,7 +201,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-account-page form button{margin-top:14px}
 .fleet-workspace{max-width:1180px;margin:0 auto}
 .fleet-dashboard-layout{display:grid;gap:20px}
-.fleet-admin-nav{position:relative;z-index:20;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:590px;margin:0 auto 20px max(0px,calc((100% - 1180px)/2));padding:5px;border:1px solid #263e5b;border-radius:12px;background:#101824}
+.fleet-admin-nav{position:relative;z-index:21;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;max-width:590px;margin:0 auto 10px max(0px,calc((100% - 1180px)/2));padding:3px;border:1px solid #263e5b;border-radius:12px;background:#101824}
 .fleet-admin-menu{position:relative;min-width:0}
 .fleet-admin-nav :is(summary,button){display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:none;color:var(--white);font-weight:700;cursor:pointer}
 .fleet-admin-nav>button,.fleet-admin-menu summary{justify-content:center;list-style:none;text-align:center;padding:6px 4px;gap:5px;font-size:14px}
@@ -227,6 +227,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-dashboard-content{min-width:0}
 .fleet-dashboard-content .page-head{margin-top:0}
 .fleet-dashboard-content .page-head h1{margin-top:0}
+.fleet-dashboard-overview{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;max-width:1180px;margin:0 auto 8px}
+.fleet-dashboard-overview h1{margin:0}
+.fleet-dashboard-overview .fleet-summary{width:min(100%,21rem)}
 .fleet-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:430px}
 .fleet-summary .card{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:12px 14px}
 .fleet-summary h2{margin:0;font-size:16px;color:var(--muted)}
@@ -340,6 +343,40 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 #appHeader.fleet-header + main .fleet-payroll-nav{display:flex}
 .fleet-payroll-nav button[aria-current="page"]{background:#173a58;border-color:#358ce0;color:#edf6ff}
 .office-payroll-nav{margin-bottom:14px}
+.office-payroll-navigation{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:8px}
+.office-payroll-navigation nav{margin-bottom:0}
+@media screen{
+ .brandbar.fleet-header{height:auto;min-height:58px;padding-block:5px;gap:8px}
+ .fleet-header .brand,.fleet-header .top-actions{gap:8px}
+ .fleet-header + main,main:has(#officePayrollPage.active){padding-top:12px}
+ .fleet-header + main .fleet-dashboard-content>.page-head,
+ :is(#officePayrollPage,#companyPayrollPage)>.page-head{gap:8px 12px;margin:0 0 8px}
+ .fleet-dashboard-content>.page-head:has(#fleetPageTitle.hidden){margin:0}
+ .fleet-header + main .fleet-dashboard-content>.page-head>div:first-child,
+ :is(#officePayrollPage,#companyPayrollPage)>.page-head>div:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+ .fleet-header + main #fleetPageTitle,
+ :is(#officePayrollPage,#companyPayrollPage)>.page-head h1{margin:0}
+ .fleet-summary{gap:8px}
+ .fleet-summary .card{min-height:44px;padding:7px 10px}
+ #companyPayrollPage>.fleet-payroll-nav{margin-bottom:6px}
+ :is(#officePayrollPage,#companyPayrollPage) .company-driver-record-nav{gap:6px}
+ :is(#officePayrollPage,#companyPayrollPage) .company-driver-record-nav button{min-height:44px;padding:6px 10px}
+ :is(#officePayrollPage,#companyPayrollPage) .panel{padding:12px;margin-block:8px}
+ :is(#officePayrollPage,#companyPayrollPage) .muted:not(.dispatch-load-row .muted){margin-block:6px}
+ :is(#officePayrollPage,#companyPayrollPage) [role="status"]:empty{display:none}
+ #officePayrollPage .office-payroll-list{gap:8px}
+ #officePayrollPage .office-payroll-employee{margin:0}
+ #officePayrollPage .office-payroll-employee .dispatch-actions{margin-top:6px}
+ #officePayrollPage .office-payroll-filter{display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px}
+ .office-payroll-filter>.field{flex:1 1 12rem;min-width:0;max-width:19rem}
+ .office-payroll-filter>.office-payroll-date-range{flex:1 1 17rem;max-width:21rem;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .office-payroll-filter .field label{margin-bottom:4px}
+ .office-payroll-filter select{min-height:44px;padding-block:7px}
+ #officePayrollPage .office-payroll-filter>button{min-height:44px;padding-block:8px;margin:0}
+ #officePayrollPage .office-payroll-filter>[role="status"],#officePayrollPage #officePayrollTotal{flex-basis:100%;margin:0}
+ #officePayrollStubList .dispatch-load-row{padding-block:6px}
+ #officePayrollStubList .dispatch-load-row button{min-height:44px;padding-block:7px}
+}
 .office-pay-stub-status{display:inline-block;padding:4px 9px;border:1px solid currentColor;border-radius:8px;font-size:14px;font-weight:700}
 .office-pay-stub-status[data-status="not_sent"]{background:#3f1922;color:#ffc0c7}
 .office-pay-stub-status[data-status="draft"]{background:#3c2e13;color:#ffe49c}
@@ -434,6 +471,19 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </section>
 
 <section id="appScreen" class="hidden">
+ <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
+  <h1 id="fleetDashboardTitle">Fleet Admin Dashboard</h1>
+  <div class="fleet-summary">
+   <button class="card fleet-online-button" id="fleetDashboardOnlineButton" type="button" aria-haspopup="dialog" disabled>
+    <span class="fleet-online-label">Online</span>
+    <span class="fleet-summary-value" id="fleetDashboardOnlineCount">—</span>
+   </button>
+   <div class="card">
+    <h2>Employee profiles</h2>
+    <p class="fleet-summary-value" id="fleetDashboardEmployeeCount">—</p>
+   </div>
+  </div>
+ </section>
  <nav class="fleet-admin-nav hidden no-print" id="fleetAdminNav" aria-label="Fleet Admin navigation">
   <button type="button" data-fleet-section="dispatch" data-fleet-tab="equipment" onclick="showFleetSection('dispatch','equipment')">Equipment</button>
   <button type="button" data-fleet-section="profiles" onclick="showFleetSection('profiles')">Employee Profiles</button>
@@ -685,18 +735,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
        <span id="companyMessageAnnouncement" class="company-message-announcement" role="status"></span>
       </div>
       <div class="tag hidden" id="fleetIdBadge"></div>
-     </div>
-    </div>
-    <div id="fleetDashboard">
-     <div class="fleet-summary">
-      <button class="card fleet-online-button" id="fleetDashboardOnlineButton" type="button" aria-haspopup="dialog" disabled>
-       <span class="fleet-online-label">Online</span>
-       <span class="fleet-summary-value" id="fleetDashboardOnlineCount">—</span>
-      </button>
-      <div class="card">
-       <h2>Employee profiles</h2>
-       <p class="fleet-summary-value" id="fleetDashboardEmployeeCount">—</p>
-      </div>
      </div>
     </div>
     <div class="hidden" id="fleetDispatch">
@@ -1708,19 +1746,21 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <div class="office-payroll-actions"><button class="outline" type="button" id="officePayrollTaxUpdates" hidden>Tax Rule Updates</button>
      <button class="outline" type="button" id="officePayrollRefresh">Refresh</button></div>
    </div>
-   <nav class="company-driver-record-nav fleet-payroll-nav" aria-label="Payroll sections">
-    <button class="outline" type="button" aria-current="page" onclick="officePayroll.open(adminFleetId)">Office</button>
-    <button class="outline" type="button" onclick="showFleetSection('payroll')">Drivers</button>
-   </nav>
-   <nav class="company-driver-record-nav office-payroll-nav" id="officePayrollTabs" aria-label="Office payroll">
-    <button class="outline" type="button" data-office-payroll="Hourly" aria-controls="officePayrollHourly" aria-pressed="true">Hourly</button>
-    <button class="outline" type="button" data-office-payroll="Salary" aria-controls="officePayrollSalary" aria-pressed="false">Salary</button>
-    <button class="outline" type="button" data-office-payroll="Stubs" aria-controls="officePayrollStubs" aria-pressed="false">Pay Stubs</button>
-   </nav>
+   <div class="office-payroll-navigation">
+    <nav class="company-driver-record-nav fleet-payroll-nav" aria-label="Payroll sections">
+     <button class="outline" type="button" aria-current="page" onclick="officePayroll.open(adminFleetId)">Office</button>
+     <button class="outline" type="button" onclick="showFleetSection('payroll')">Drivers</button>
+    </nav>
+    <nav class="company-driver-record-nav office-payroll-nav" id="officePayrollTabs" aria-label="Office payroll">
+     <button class="outline" type="button" data-office-payroll="Hourly" aria-controls="officePayrollHourly" aria-pressed="true">Hourly</button>
+     <button class="outline" type="button" data-office-payroll="Salary" aria-controls="officePayrollSalary" aria-pressed="false">Salary</button>
+     <button class="outline" type="button" data-office-payroll="Stubs" aria-controls="officePayrollStubs" aria-pressed="false">Pay Stubs</button>
+    </nav>
+   </div>
    <div id="officePayrollHourly">
     <p class="muted">Choose a pay period. Open a payroll day to review hours or correct a shift.</p>
     <p id="officePayrollStatus" class="muted" role="status"></p>
-    <section class="panel">
+    <section class="panel office-payroll-filter">
      <div class="field"><label for="officePayrollEmployee">Company employee</label><select id="officePayrollEmployee"><option value="">All Hourly Employees</option></select></div>
      <div class="office-payroll-date-range">
       <div class="field"><label for="officePayrollFrom">From</label><input id="officePayrollFrom" type="date"></div>
@@ -1731,7 +1771,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <div id="officePayrollRows" class="office-payroll-list"></div>
    </div>
    <div id="officePayrollSalary" class="hidden">
-    <form id="officePayrollSalaryForm" class="panel">
+    <form id="officePayrollSalaryForm" class="panel office-payroll-filter">
      <div class="field"><label for="officePayrollSalaryEmployee">Office employee</label><select id="officePayrollSalaryEmployee" name="employee" required disabled></select></div>
      <div class="office-payroll-date-range">
       <div class="field"><label for="officeSalaryFrom">Pay period starts</label><input id="officeSalaryFrom" name="starts" type="date" min="2020-01-01" max="2100-12-31" required></div>
@@ -1742,7 +1782,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     </form>
    </div>
    <div id="officePayrollStubs" class="hidden">
-    <form class="panel" id="officePayrollStubRange">
+    <form class="panel office-payroll-filter" id="officePayrollStubRange">
      <div class="office-payroll-date-range">
       <div class="field"><label for="officeStubFrom">Pay date from</label><input id="officeStubFrom" name="starts" type="date" min="2020-01-01" max="2100-12-31" required></div>
       <div class="field"><label for="officeStubTo">Pay date through</label><input id="officeStubTo" name="ends" type="date" min="2020-01-01" max="2100-12-31" required></div>
@@ -2925,6 +2965,7 @@ function closeFleetAdminMenus(keep){
 function syncFleetAdminNav(page=document.querySelector('.page.active')?.id){
  const visible=Boolean(currentUser&&accountTypeFor(currentUser)==='fleet'&&page&&page!=='rigTrackerPasswordPage');
  fleetAdminNav.classList.toggle('hidden',!visible);
+ document.getElementById('fleetDashboard').classList.toggle('hidden',!visible||page!=='fleetWorkspace'||fleetSection!=='dashboard');
  if(!visible)return;
  const dispatchTab=document.querySelector('#dispatchTabs [aria-selected="true"]')?.dataset.dispatchTab;
  const tab=['equipment','drivers'].includes(dispatchTab)?dispatchTab:undefined;
@@ -2972,7 +3013,7 @@ function renderFleetSections(){
  const hasFleet=Boolean(adminFleetId);
  const officeLink=office&&fleetSection==='links'&&officeTools.canLinkProfiles();
  const visible={
-  fleetDashboard:dashboard,
+  fleetPageTitle:!dashboard,
   fleetDispatch:dispatch,
   fleetToolPanel:Boolean(tool),
   fleetToolBack:operation||(!dashboard&&!office&&!ownerFleet),
