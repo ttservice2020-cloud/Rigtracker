@@ -569,7 +569,7 @@ const officeTools = (() => {
     office_messages:()=>fleetOfficeCommunications.open(),
     dispatch:()=>showOfficeDispatch('current'),drivers:()=>showOfficeDispatch('drivers'),
     equipment:()=>showOfficeDispatch('equipment'),assets:()=>showOfficeDispatch('equipment'),
-    messages:()=>companyMessaging.open(),payroll:()=>officePayroll.open(),
+    messages:()=>companyMessaging.open(),payroll:()=>officePayroll.open(employee.fleet_id),
     settlements:()=>companyDriverTools.openPayroll('Load Settlements'),safety:()=>companySafety.open(),
     hourly:openHourly,profiles:()=>{ showPage('officeProfilesPage'); return loadRoster('officeProfiles',employee.fleet_id); }
   };

@@ -1798,7 +1798,7 @@ const companyDriverTools = (() => {
     if (!currentUser) return;
     if (!byId('companyStatementStart').value && !byId('companyStatementEnd').value) setDefaultStatementPeriod();
     if (page?.id !== 'companyPayrollPage') resetStatementPreview();
-    if (page && !['companyPayrollPage','companyDriverAdminPage'].includes(page.id)) payrollOrigin = page.id;
+    if (page && !['companyPayrollPage','companyDriverAdminPage','officePayrollPage'].includes(page.id)) payrollOrigin = page.id;
     byId('companyPayrollTitle').textContent = title;
     showPage('companyPayrollPage');
     fuelForm.reset();

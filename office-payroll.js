@@ -9,11 +9,22 @@ const officePayroll = (() => {
   const shiftSave = byId('officePayrollShiftSave');
   const shiftCancel = byId('officePayrollShiftCancel');
   const shiftStatus = byId('officePayrollShiftStatus');
+  const tabs = [...byId('officePayrollTabs').querySelectorAll('button')];
+  const salaryForm = byId('officePayrollSalaryForm');
+  const salaryEmployee = salaryForm.elements.employee;
+  const salaryStatus = byId('officePayrollSalaryStatus');
+  const stubRange = byId('officePayrollStubRange');
+  const stubStatus = byId('officePayrollStubStatus');
+  const stubList = byId('officePayrollStubList');
+  const stubLabels = {draft:'Draft',not_sent:'Not sent',sent:'Sent'};
   let editing;
   let request;
   let data;
   let origin;
   let fleet;
+  let payrollTab = 'Hourly';
+  let tabRequest;
+  let salaryEmployees = [];
 
   function hours(seconds) {
     const value = Math.max(0, Number(seconds) || 0);
@@ -29,6 +40,7 @@ const officePayroll = (() => {
 
   function open(targetFleet = null) {
     if (!currentUser) return;
+    if (fleet !== targetFleet) reset();
     origin = accountTypeFor(currentUser) === 'fleet' ? 'fleet' : 'employee';
     fleet = targetFleet;
     byId('officePayrollTaxUpdates').hidden = true;
@@ -36,6 +48,9 @@ const officePayroll = (() => {
     const first = new Date(now.getFullYear(), now.getMonth(), 1);
     byId('officePayrollFrom').value ||= localDate(first);
     byId('officePayrollTo').value ||= localDate(now);
+    stubRange.elements.starts.value ||= localDate(first);
+    stubRange.elements.ends.value ||= localDate(now);
+    showTab('Hourly');
     showPage('officePayrollPage');
     return refresh();
   }
@@ -43,6 +58,135 @@ const officePayroll = (() => {
   function back() {
     if (origin === 'fleet') return showFleetSection('dashboard');
     return officeTools.openDashboard();
+  }
+
+  function reset() {
+    request = tabRequest = data = fleet = null;
+    salaryEmployees = [];
+    salaryForm.reset();
+    stubRange.reset();
+    salaryEmployee.replaceChildren();
+    salaryEmployee.disabled = salaryForm.querySelector('[type="submit"]').disabled = true;
+    salaryStatus.textContent = stubStatus.textContent = '';
+    stubList.replaceChildren();
+    byId('officePayrollEmployee').replaceChildren(new Option('All Hourly Employees', ''));
+    byId('officePayrollRows').replaceChildren();
+    byId('officePayrollTotal').textContent = byId('officePayrollStatus').textContent = '';
+  }
+
+  function showTab(tab) {
+    payrollTab = tab;
+    tabRequest = null;
+    for (const control of tabs) {
+      const selected = control.dataset.officePayroll === tab;
+      control.setAttribute('aria-pressed', String(selected));
+      byId(control.getAttribute('aria-controls')).classList.toggle('hidden', !selected);
+    }
+  }
+
+  function activeTab(context) {
+    return tabRequest === context && currentUser === context.user && fleet === context.fleet
+      && byId('officePayrollPage').classList.contains('active');
+  }
+
+  async function loadSalaryRoster() {
+    const context = tabRequest = {user:currentUser,fleet};
+    const submit = salaryForm.querySelector('[type="submit"]');
+    salaryEmployee.disabled = submit.disabled = true;
+    salaryStatus.textContent = 'Loading Office employees…';
+    try {
+      if (!fleet) throw Error('Choose a fleet before opening salary payroll.');
+      const {data: roster,error} = await supabaseClient.rpc('hr_tax_roster', {target_fleet:context.fleet});
+      if (error) throw error;
+      if (!activeTab(context)) return;
+      salaryEmployees = roster.workers.filter(worker => worker.kind === 'office');
+      const selected = salaryEmployee.value;
+      salaryEmployee.replaceChildren(new Option('Select an employee', ''), ...salaryEmployees.map(worker =>
+        new Option((worker.name.trim() || 'Office employee') + ' · ' + context.fleet + '-' + worker.number, worker.reference)));
+      if (salaryEmployees.some(worker => worker.reference === selected)) salaryEmployee.value = selected;
+      salaryEmployee.disabled = submit.disabled = !salaryEmployees.length;
+      salaryStatus.textContent = salaryEmployees.length ? '' : 'No Office employees found.';
+      payrollTaxUpdates.buttonFor(context.fleet,byId('officePayrollTaxUpdates'));
+    } catch (error) {
+      if (activeTab(context)) salaryStatus.textContent = error.message || 'Could not load Office employees.';
+    }
+  }
+
+  salaryForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const context = tabRequest;
+    if (payrollTab !== 'Salary' || !context || !activeTab(context) || !salaryForm.reportValidity()) return;
+    const worker = salaryEmployees.find(person => person.reference === salaryEmployee.value);
+    if (!worker) return;
+    const startsOn = salaryForm.elements.starts.value;
+    const endsOn = salaryForm.elements.ends.value;
+    if (endsOn < startsOn) {
+      salaryStatus.textContent = 'The pay period end must be on or after the start.';
+      salaryForm.elements.ends.focus();
+      return;
+    }
+    salaryStatus.textContent = '';
+    void payrollTaxPreview.open({
+      kind:'office',mode:'preview',reference:worker.reference,fleet:context.fleet,name:worker.name.trim() || 'Office employee',
+      salaryPay:true,startsOn,endsOn,payPeriod:payrollDateLabel(startsOn) + ' to ' + payrollDateLabel(endsOn)
+    });
+  });
+
+  async function loadStubs() {
+    const context = tabRequest = {user:currentUser,fleet};
+    stubList.replaceChildren();
+    if (!stubRange.reportValidity()) return;
+    stubStatus.textContent = 'Loading pay stubs…';
+    try {
+      if (!fleet) throw Error('Choose a fleet before opening pay stubs.');
+      const {data: stubs,error} = await supabaseClient.rpc('office_pay_stub_checklist', {
+        action:'list',target_fleet:context.fleet,from_date:stubRange.elements.starts.value,through_date:stubRange.elements.ends.value
+      });
+      if (error) throw error;
+      if (!activeTab(context)) return;
+      stubList.replaceChildren(...stubs.map(stub => stubRow(context,stub)));
+      stubStatus.textContent = stubs.length ? '' : 'No draft or paid stubs in this pay date range.';
+      payrollTaxUpdates.buttonFor(context.fleet,byId('officePayrollTaxUpdates'));
+    } catch (error) {
+      if (activeTab(context)) stubStatus.textContent = error.message || 'Could not load pay stubs.';
+    }
+  }
+
+  function stubRow(context, stub) {
+    const row = element('article', '', 'dispatch-load-row');
+    const info = element('div');
+    const label = element('span', '', 'office-pay-stub-status');
+    info.append(element('strong', stub.employee + ' · ' + context.fleet + '-' + stub.employee_number),
+      element('p', [payrollDateLabel(stub.pay_date), stub.reference, stub.pay_period].filter(Boolean).join(' · '), 'muted'),label);
+    row.append(info);
+    const control = stub.check_id ? action('', async () => {
+      if (!activeTab(context) || control.disabled) return;
+      control.disabled = true;
+      stubStatus.textContent = '';
+      try {
+        const {data: updated,error} = await supabaseClient.rpc('office_pay_stub_checklist', {
+          action:stub.status === 'sent' ? 'mark_unsent' : 'mark_sent',target_fleet:context.fleet,target_check:stub.check_id
+        });
+        if (error) throw error;
+        if (activeTab(context)) {
+          Object.assign(stub,updated);
+          renderStatus();
+        }
+      } catch (error) {
+        if (activeTab(context)) stubStatus.textContent = error.message || 'Could not update the pay stub status.';
+      } finally { control.disabled = false; }
+    }) : null;
+    if (control) row.append(control);
+    function renderStatus() {
+      label.dataset.status = stub.status;
+      label.textContent = stubLabels[stub.status];
+      if (control) {
+        control.textContent = stub.status === 'sent' ? 'Mark not sent' : 'Mark sent';
+        control.setAttribute('aria-label', control.textContent + ' for ' + stub.employee + ', ' + stub.reference);
+      }
+    }
+    renderStatus();
+    return row;
   }
 
   async function refresh(savedShift) {
@@ -322,7 +466,7 @@ const officePayroll = (() => {
     const endsOn = data.to || byId('officePayrollTo').value;
     const hourlyRate = paidDays.length === 0 ? hourlyRateOn(person, endsOn)
       : rates.size === 1 ? rates.values().next().value : null;
-    const notes = [seconds ? 'Clocked hours from completed shifts are prefilled.' : 'Enter hours manually or add a missed shift in Office Payroll.'];
+    const notes = [seconds ? 'Clocked hours from completed shifts are prefilled.' : 'Enter hours manually or add a missed shift from the payroll roster.'];
     if (open.size) notes.push('An open shift needs a clock-out time if it belongs in this check.');
     if (rates.size > 1) notes.push('Regular gross pay uses each payroll day’s rate.');
     if (!hasAllRates) notes.push('Enter any missing hours or hourly rate to calculate regular gross pay.');
@@ -379,6 +523,17 @@ const officePayroll = (() => {
   byId('officePayrollEmployee').addEventListener('change', () => paint());
   byId('officePayrollFrom').addEventListener('change', () => void refresh());
   byId('officePayrollTo').addEventListener('change', () => void refresh());
-  byId('officePayrollRefresh').addEventListener('click', () => void refresh());
-  return { open, refresh, back };
+  const loadTab = {Hourly:refresh,Salary:loadSalaryRoster,Stubs:loadStubs};
+  for (const control of tabs) control.addEventListener('click', () => {
+    const tab = control.dataset.officePayroll;
+    if (tab === payrollTab) return;
+    showTab(tab);
+    void loadTab[tab]();
+  });
+  stubRange.addEventListener('submit',event => {
+    event.preventDefault();
+    void loadStubs();
+  });
+  byId('officePayrollRefresh').addEventListener('click', () => void loadTab[payrollTab]());
+  return { open, refresh, back, reset };
 })();

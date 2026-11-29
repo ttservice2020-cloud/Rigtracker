@@ -1143,7 +1143,9 @@ const payrollTaxPreview = (() => {
   }
 
   function showPreview(context,date,saved) {
-    title.textContent = context.hourlyPay ? 'Create Paycheck' : 'Pay & Taxes';
+    const officePaycheck = context.kind === 'office';
+    const salary = context.salaryPay === true;
+    title.textContent = salary ? 'Create Salary Paycheck' : officePaycheck ? 'Create Paycheck' : 'Pay & Taxes';
     const payDate = field('payDate','Pay date',{ type:'date',value:date });
     const payDateInput = payDate.querySelector('input');
     const contractor = saved?.settings.taxTreatment === contractorTaxTreatment;
@@ -1160,7 +1162,7 @@ const payrollTaxPreview = (() => {
     }));
     actions.append(payrollTaxUpdates.buttonFor(context.fleet));
     body.replaceChildren(element('p',context.name,'payroll-tax-person'),
-      ...(context.hourlyPay ? [element('p','Pay period ' + context.payPeriod,'muted')] : []),
+      ...(officePaycheck && context.payPeriod ? [element('p','Pay period ' + context.payPeriod,'muted')] : []),
       grid(payDate),element('p',summary,'muted'),actions);
     payDateInput.addEventListener('change', event => {
       if (event.target.value && event.target.checkValidity()) void loadPreview(context,event.target.value);
@@ -1173,9 +1175,10 @@ const payrollTaxPreview = (() => {
     }
 
     const form = element('form');
-    const amount = field('grossPay','Regular gross pay',{ value:context.gross,required:false });
+    const amount = field('grossPay',salary ? 'Gross salary for this pay period' : 'Regular gross pay',
+      { value:context.gross,required:salary });
     const grossInput = amount.querySelector('input');
-    context.grossFromHours ??= grossInput.value === '';
+    context.grossFromHours ??= !salary && grossInput.value === '';
     const lumperTotal = context.lumperReimbursement || 0;
     const lumperTreatment = lumperTotal > 0 ? field('lumperTreatment',
       'Tax treatment for ' + currency.format(lumperTotal) + ' lumper reimbursement',{
@@ -1198,7 +1201,7 @@ const payrollTaxPreview = (() => {
     const basisInput = basis.querySelector('select');
     const daysInput = days.querySelector('input');
     const dayRateInput = dayRate.querySelector('input');
-    const dailyMode = () => basisInput.value === 'daily';
+    const dailyMode = () => !salary && basisInput.value === 'daily';
     const loadExtras = additionalPayFromLoads(context.loads);
     function hourlyGross() {
       const payHours = hoursInput.valueAsNumber;
@@ -1286,7 +1289,7 @@ const payrollTaxPreview = (() => {
         field('reviewedState','State withholding (if marked Needs review)',{required:false})));
     const result = element('section');
     result.setAttribute('aria-live','polite');
-    const calculate = button(context.hourlyPay ? 'Calculate Paycheck' : 'Calculate Estimate',null,'primary-btn');
+    const calculate = button(officePaycheck ? 'Calculate Paycheck' : 'Calculate Estimate',null,'primary-btn');
     calculate.type = 'submit';
     function clearResult() {
       result.replaceChildren();
@@ -1299,9 +1302,10 @@ const payrollTaxPreview = (() => {
     const otherTaxes = otherTaxFields(clearResult);
     const garnishments = garnishmentFields(clearResult);
     const year = Number(date.slice(0,4));
-    form.append(element('p',context.hourlyPay ? 'Review regular gross pay and enter overtime, bonuses, and adjustments under Pay items.'
+    form.append(element('p',salary ? 'Enter the agreed salary amount for this pay period. Use Pay items for separate bonuses or adjustments.'
+      : context.hourlyPay ? 'Review regular gross pay and enter overtime, bonuses, and adjustments under Pay items.'
       : 'Estimate for W-2 pay. Enter only confirmed deductions and taxable wages.', 'muted'),
-      checkFields,
+      ...(salary ? [] : [checkFields]),
       grid(amount,...(periodStart ? [periodStart] : []),...(massachusettsDeduction ? [massachusettsDeduction] : []),field('socialSecurityYtd','YTD Social Security wages before this check'),
         field('medicareYtd','YTD Medicare wages before this check')),
       ...(lumperTreatment ? [lumperTreatment] : []),foundingTotals,payItems.details,payrollDeductions.details,wageDetails,reviewedIncome,otherTaxes.details,
@@ -1372,7 +1376,7 @@ const payrollTaxPreview = (() => {
         updateDailyGross();
       } else if (event.target === grossInput && !dailyMode()) {
         context.gross = grossInput.value;
-        context.grossFromHours = grossInput.value === '';
+        context.grossFromHours = !salary && grossInput.value === '';
       } else if (event.target === hoursInput || event.target === rateInput) {
         context.workedHours = hoursInput.value;
         context.hourlyRate = rateInput.value;
@@ -1438,11 +1442,11 @@ const payrollTaxPreview = (() => {
         const statement = {
           ...(Number.isInteger(context.loadCount) ? {loadCount:context.loadCount,lumperTotal} : {}),
           ...(Number.isInteger(context.loadRevision) ? {loadRevision:context.loadRevision} : {}),
-          ...(context.hourlyPay ? {payPeriod:context.payPeriod} : {}),
-          hours:hasAmount(value('workedHours')) ? value('workedHours') : null,
-          hourlyRate:!daily && hasAmount(value('hourlyRate')) ? value('hourlyRate') : null,
+          ...(officePaycheck && context.payPeriod ? {payPeriod:context.payPeriod} : {}),
+          hours:!salary && hasAmount(value('workedHours')) ? value('workedHours') : null,
+          hourlyRate:!salary && !daily && hasAmount(value('hourlyRate')) ? value('hourlyRate') : null,
           ...(daily ? {paidDays:value('paidDays'),dailyRate:value('dailyRate')} : {}),
-          earnings:[{name:daily ? 'Daily pay' : 'Regular pay',amount:value('grossPay')},...earnings],
+          earnings:[{name:salary ? 'Salary' : daily ? 'Daily pay' : 'Regular pay',amount:value('grossPay')},...earnings],
           deductions:deductionsForStatement.map(({name,amount}) => ({name,amount})),
           taxes:employee.filter(row => row.amount !== 0 || row.type !== 'local').map(({name,amount}) => ({name,amount})),
           taxTotal
@@ -1476,6 +1480,29 @@ const payrollTaxPreview = (() => {
           complete ? element('strong','Estimated take-home from entered amounts ' + currency.format(grossPay - subtotal))
             : element('p','Take-home estimate is unavailable until the rows marked Needs review are resolved.','muted'),
           ...estimateSection('Employer taxes',employer),statementPreview);
+        if (officePaycheck) {
+          const draft = button('Mark Stub as Draft', async () => {
+            if (!active(context) || draft.disabled || !draft.isConnected || payDateInput.value !== date) return;
+            const ref = paymentRef();
+            if (!ref) {
+              message('Enter a payment reference before marking this stub as a draft.',true);
+              reference.querySelector('input').focus();
+              return;
+            }
+            draft.disabled = true;
+            try {
+              const {error} = await supabaseClient.rpc('office_pay_stub_checklist', {
+                action:'mark_draft',target_fleet:context.fleet,target_employee:context.reference,
+                draft_date:date,payment_reference:ref,draft_period:context.payPeriod
+              });
+              if (error) throw error;
+              if (active(context) && draft.isConnected) message('Stub marked Draft in the Office pay stub checklist.');
+            } catch (error) {
+              if (active(context) && draft.isConnected) message(error.message || 'Could not mark the stub as a draft.',true);
+            } finally { draft.disabled = false; }
+          });
+          result.append(draft);
+        }
         if (complete && subtotal <= grossPay && date <= today() && history && history.ref === paymentRef() && history.state === selectedState) {
           const confirm = field('confirmIssued','This payment has been issued and I verified the amounts shown.',{type:'checkbox'});
           const record = button('Record Paid Check',async () => {
@@ -1564,7 +1591,8 @@ const payrollTaxPreview = (() => {
     session = context;
     const date = today();
     body.replaceChildren();
-    title.textContent = options.hourlyPay ? 'Create Paycheck' : options.mode === 'preview' ? 'Pay & Taxes' : 'Withholding Forms & Elections';
+    title.textContent = options.mode !== 'preview' ? 'Withholding Forms & Elections'
+      : options.salaryPay ? 'Create Salary Paycheck' : options.kind === 'office' ? 'Create Paycheck' : 'Pay & Taxes';
     if (!dialog.open) dialog.showModal();
     if (options.mode === '1099') return showContractorTax(context);
     if (options.mode === 'preview') return loadPreview(context,date);

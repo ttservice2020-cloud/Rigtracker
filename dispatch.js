@@ -471,6 +471,7 @@ const fleetDispatchApp = (() => {
       toggle(panel, selected && view === 'list');
       if (selected && focus) node.focus();
     }
+    syncFleetAdminNav();
     toggle('dispatch-panel-create', showEditor);
     toggle('dispatchLoadDriverFilterField',view === 'list' && ['current','history'].includes(tab));
     byId('dispatch-panel-create').setAttribute('aria-labelledby', 'dispatch-tab-' + (showEditor ? tab : 'create'));
