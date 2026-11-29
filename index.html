@@ -201,8 +201,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-account-page form button{margin-top:14px}
 .fleet-workspace{max-width:1180px;margin:0 auto}
 .fleet-dashboard-layout{display:grid;gap:20px}
-.fleet-admin-nav{position:relative;z-index:21;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto auto minmax(0,1fr);gap:4px;max-width:590px;margin:0 auto 10px max(0px,calc((100% - 1180px)/2));padding:3px;border:1px solid #263e5b;border-radius:12px;background:#101824}
+.fleet-admin-nav{position:relative;z-index:21;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;max-width:590px;margin:0 auto 10px max(0px,calc((100% - 1180px)/2));padding:3px;border:1px solid #263e5b;border-radius:12px;background:#101824}
 .fleet-admin-menu{position:relative;min-width:0}
+.fleet-admin-menu[open]{z-index:1}
 .fleet-admin-nav :is(summary,button){display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:none;color:var(--white);font-weight:700;cursor:pointer}
 .fleet-admin-nav>button,.fleet-admin-menu summary{justify-content:center;list-style:none;text-align:center;padding:6px 4px;gap:5px;font-size:14px}
 .fleet-admin-menu summary{height:100%}
@@ -212,8 +213,15 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-admin-nav :is(summary,button):hover{background:#14263b}
 .fleet-admin-nav :is(summary,button):focus-visible{outline:2px solid var(--accent-hover);outline-offset:-2px}
 .fleet-admin-menu[open]>summary,.fleet-admin-menu:has(button[aria-current="page"])>summary,.fleet-admin-nav button[aria-current="page"]{background:#173a58;border-color:#358ce0}
-.fleet-admin-menu-items{position:absolute;inset-block-start:calc(100% + 6px);inset-inline-end:0;display:grid;gap:2px;width:240px;max-height:min(65dvh,460px);overflow:auto;padding:5px;border:1px solid #36567c;border-radius:10px;background:#101824;box-shadow:0 12px 28px #0009}
+.fleet-admin-menu-items{position:absolute;inset-block-start:calc(100% + 6px);inset-inline-start:0;display:grid;gap:2px;width:240px;max-height:min(65dvh,460px);overflow:auto;padding:5px;border:1px solid #36567c;border-radius:10px;background:#101824;box-shadow:0 12px 28px #0009}
 .fleet-admin-menu button{width:100%;text-align:left;justify-content:space-between}
+#fleetProcessingCustomMenu{display:grid;gap:2px}
+#fleetProcessingCustomMenu:empty{display:none}
+#fleetProcessingCustomMenu button,#fleetProcessingSectionTitle{overflow-wrap:anywhere}
+#fleetProcessingSectionBody{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#fleetCompanyRecordActions{margin-top:14px}
+#fleetCompanyRecordActions button{text-align:left;min-height:44px}
+#fleetCompanyRecordsDialog .office-profile-heading form{margin:0}
 .fleet-dashboard-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px;background:#101824;border:1px solid #263e5b;border-radius:16px}
 .fleet-dashboard-nav button{min-width:0;min-height:48px;padding:12px;color:var(--white);background:none;border:1px solid transparent;border-radius:9px;text-align:center;font-weight:700}
 .fleet-dashboard-nav button:hover{background:#14263b}
@@ -229,11 +237,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-dashboard-content .page-head h1{margin-top:0}
 .fleet-dashboard-overview{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;max-width:1180px;margin:0 auto 8px}
 .fleet-dashboard-overview h1{margin:0}
-.fleet-dashboard-overview .fleet-summary{width:min(100%,21rem)}
-.fleet-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:430px}
-.fleet-summary .card{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:12px 14px}
-.fleet-summary h2{margin:0;font-size:16px;color:var(--muted)}
-.fleet-online-button{width:100%;color:var(--white);text-align:left}
+.fleet-dashboard-overview>.card{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:12px 14px}
+.fleet-dashboard-overview h2{margin:0;font-size:16px;color:var(--muted)}
+.fleet-online-button{color:var(--white);text-align:left}
 .fleet-online-button:not(:disabled):hover,.fleet-online-button:focus-visible{border-color:var(--accent)}
 .fleet-online-label{color:var(--muted);font-weight:700}
 .office-profile-dialog.office-contact-picker{margin-block-start:min(8dvh,60px);width:min(460px,calc(100% - 24px));max-height:calc(92dvh - 12px)}
@@ -301,20 +307,23 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .bol-paperwork{display:grid;gap:8px;margin-top:12px}
 .bol-paperwork .dispatch-actions{margin-top:4px}
 @media(max-width:660px){
- .fleet-admin-nav{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;max-width:420px}
- .fleet-admin-nav>button{grid-column:span 4}
- .fleet-admin-menu{position:static;grid-column:span 3}
+ .fleet-admin-nav{grid-template-columns:repeat(4,minmax(0,1fr));max-width:420px}
+ .fleet-admin-menu{position:static}
  .fleet-admin-nav>button,.fleet-admin-menu summary{gap:5px;padding:6px 3px;font-size:clamp(12px,2.65vw,16px)}
  .fleet-admin-menu-items{inset-inline:0;width:auto}
 }
-@media(max-width:350px){.fleet-admin-menu{grid-column:span 6}}
+@media(max-width:520px){
+ .fleet-dashboard-overview{display:grid;grid-template-columns:minmax(0,max-content) max-content}
+ .fleet-dashboard-overview>.card:last-child{grid-column:1/-1;justify-self:start}
+}
+@media(max-width:350px){.fleet-admin-nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){
  .fleet-dashboard-layout{gap:18px}
  .fleet-dashboard-nav{padding:6px}
  .fleet-dashboard-nav button{padding:8px 4px;font-size:clamp(13px,3.4vw,16px)}
- .fleet-summary{gap:10px}
- .fleet-summary .card{padding:10px}
- .fleet-summary h2{font-size:14px}
+ .fleet-dashboard-overview{gap:8px}
+ .fleet-dashboard-overview>.card{padding:10px}
+ .fleet-dashboard-overview h2{font-size:14px}
 }
 @media(max-width:480px){
  .fleet-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -372,8 +381,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  :is(#officePayrollPage,#companyPayrollPage)>.page-head>div:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
  .fleet-header + main #fleetPageTitle,
  :is(#officePayrollPage,#companyPayrollPage)>.page-head h1{margin:0}
- .fleet-summary{gap:8px}
- .fleet-summary .card{min-height:44px;padding:7px 10px}
+ .fleet-dashboard-overview>.card{min-height:44px;padding:7px 10px}
  #companyPayrollPage>.fleet-payroll-nav{margin-bottom:6px}
  :is(#officePayrollPage,#companyPayrollPage) .company-driver-record-nav{gap:6px}
  :is(#officePayrollPage,#companyPayrollPage) .company-driver-record-nav button{min-height:44px;padding:6px 10px}
@@ -489,56 +497,42 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <section id="appScreen" class="hidden">
  <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
   <h1 id="fleetDashboardTitle">Fleet Admin Dashboard</h1>
-  <div class="fleet-summary">
-   <button class="card fleet-online-button" id="fleetDashboardOnlineButton" type="button" aria-haspopup="dialog" disabled>
-    <span class="fleet-online-label">Online</span>
-    <span class="fleet-summary-value" id="fleetDashboardOnlineCount">—</span>
-   </button>
-   <div class="card">
-    <h2>Employee profiles</h2>
-    <p class="fleet-summary-value" id="fleetDashboardEmployeeCount">—</p>
-   </div>
+  <button class="card fleet-online-button" id="fleetDashboardOnlineButton" type="button" aria-haspopup="dialog" disabled>
+   <span class="fleet-online-label">Online</span>
+   <span class="fleet-summary-value" id="fleetDashboardOnlineCount">—</span>
+  </button>
+  <div class="card">
+   <h2>Employee profiles</h2>
+   <p class="fleet-summary-value" id="fleetDashboardEmployeeCount">—</p>
   </div>
  </section>
  <nav class="fleet-admin-nav hidden no-print" id="fleetAdminNav" aria-label="Fleet Admin navigation">
-  <button type="button" data-fleet-section="dispatch" data-fleet-tab="equipment" onclick="showFleetSection('dispatch','equipment')">Equipment</button>
-  <button type="button" data-fleet-section="profiles" onclick="showFleetSection('profiles')">Employee Profiles</button>
   <button type="button" data-fleet-section="settings" onclick="showFleetSection('settings')">Fleet Settings</button>
+  <button type="button" data-fleet-section="dispatch" onclick="showFleetSection('dispatch')">Dispatch</button>
+  <button type="button" data-fleet-section="profiles" onclick="showFleetSection('profiles')">Employee Profiles</button>
   <details class="fleet-admin-menu">
-   <summary>Operations</summary>
+   <summary>Messaging</summary>
    <div class="fleet-admin-menu-items">
-    <button type="button" data-fleet-section="dispatch" onclick="showFleetSection('dispatch')">Dispatch</button>
-    <button type="button" data-fleet-section="dispatch" data-fleet-tab="drivers" onclick="showFleetSection('dispatch','drivers')">Drivers</button>
-    <button type="button" data-fleet-page="driverLoadsPage driverLoadDetailPage" onclick="fleetAdminDriver.open('loads')">My Loads</button>
-    <button type="button" data-fleet-page="fleetAdminDriverPage" onclick="fleetAdminDriver.open()">My Driver Profile</button>
     <button type="button" data-fleet-page="fleetOfficeMessagesPage" onclick="fleetOfficeCommunications.open()">Office Messages <span class="office-message-badge hidden" data-office-unread aria-hidden="true"></span></button>
     <button type="button" data-fleet-page="companyMessagesPage" id="companyFleetMessagesButton" onclick="showFleetSection('messages')">Driver Messages</button>
    </div>
   </details>
-  <details class="fleet-admin-menu">
-   <summary>Payroll</summary>
-   <div class="fleet-admin-menu-items">
-    <button type="button" data-fleet-page="hrTaxFormsPage" onclick="showFleetSection('hr')">HR</button>
-    <button type="button" data-fleet-page="companyPayrollPage officePayrollPage" id="companyFleetPayrollButton" onclick="showFleetSection('payroll')"><span class="payroll-label">Payroll</span></button>
-   </div>
-  </details>
-  <details class="fleet-admin-menu">
+  <button type="button" data-fleet-section="dispatch" data-fleet-tab="drivers" onclick="showFleetSection('dispatch','drivers')">Driver Profiles</button>
+  <button type="button" data-fleet-section="dispatch" data-fleet-tab="equipment" onclick="showFleetSection('dispatch','equipment')">Equipment</button>
+  <button type="button" data-fleet-page="companyPayrollPage officePayrollPage" id="companyFleetPayrollButton" onclick="showFleetSection('payroll')"><span class="payroll-label">Payroll</span></button>
+  <details class="fleet-admin-menu" id="fleetProcessingMenu">
    <summary>Processing</summary>
    <div class="fleet-admin-menu-items">
     <button type="button" data-fleet-page="fleetBolPaymentsPage" onclick="fleetBolPayments.open(adminFleetId)">Load Processing</button>
     <button type="button" data-fleet-page="fleetTruckWorkOrdersPage" onclick="fleetTruckWorkOrders.open(adminFleetId)">Truck Work Orders</button>
+    <div id="fleetProcessingCustomMenu"></div>
+    <button type="button" id="fleetProcessingAddSection" aria-haspopup="dialog">Add Section</button>
    </div>
   </details>
-  <details class="fleet-admin-menu">
-   <summary>Company Records</summary>
-   <div class="fleet-admin-menu-items">
-    <button type="button" onclick="showFleetSection('dispatch','equipment')">Assets</button>
-    <button type="button" data-fleet-section="links" onclick="showFleetSection('links')">Linked Profiles</button>
-    <button type="button" data-fleet-page="companySafetyPage" onclick="companySafety.open()">Safety &amp; Compliance</button>
-    <button type="button" data-fleet-section="policies" onclick="showFleetSection('policies')">Policies</button>
-    <button type="button" data-fleet-section="activity" onclick="showFleetSection('activity')">Activity Log</button>
-   </div>
-  </details>
+  <button type="button" data-fleet-page="driverLoadsPage driverLoadDetailPage" onclick="fleetAdminDriver.open('loads')">My Loads</button>
+  <button type="button" data-fleet-page="fleetAdminDriverPage" onclick="fleetAdminDriver.open()">My Driver Profile</button>
+  <button type="button" id="fleetCompanyRecordsOpen" aria-haspopup="dialog" aria-controls="fleetCompanyRecordsDialog">Company Records</button>
+  <button type="button" data-fleet-page="hrTaxFormsPage" onclick="showFleetSection('hr')">HR</button>
  </nav>
  <section id="dashboardPage" class="page">
   <div class="page-head"><h1>Driver Dashboard</h1><select class="year-select" id="dashboardYear" aria-label="Select year"></select></div>
@@ -1877,6 +1871,13 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     </section>
    </div>
   </section>
+  <section id="fleetProcessingSectionPage" class="page fleet-account-page" aria-labelledby="fleetProcessingSectionTitle">
+   <div class="page-head">
+    <div><button class="back" type="button" onclick="showFleetSection('dashboard')">← Back to Dashboard</button><h1 id="fleetProcessingSectionTitle"></h1></div>
+    <button class="outline" id="fleetProcessingEditSection" type="button" aria-haspopup="dialog">Edit Section</button>
+   </div>
+   <section class="panel hidden" id="fleetProcessingSectionContent"><p id="fleetProcessingSectionBody"></p></section>
+  </section>
   <section id="fleetTruckWorkOrdersPage" class="page fleet-account-page" aria-labelledby="fleetTruckWorkOrdersHeading">
    <div class="page-head"><div>
     <button class="back" type="button" onclick="showFleetSection('dashboard')">← Back to Dashboard</button>
@@ -2136,6 +2137,28 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <p id="driverInstallSteps"></p>
  <form method="dialog"><button class="primary-btn" type="submit">Done</button></form>
 </dialog>
+<dialog class="office-profile-dialog" id="fleetCompanyRecordsDialog" aria-labelledby="fleetCompanyRecordsTitle">
+ <div class="office-profile-heading">
+  <h2 id="fleetCompanyRecordsTitle">Company Records</h2>
+  <form method="dialog"><button class="outline" type="submit">Close</button></form>
+ </div>
+ <div class="dispatch-load-list" id="fleetCompanyRecordActions">
+  <button class="outline" type="button" onclick="showFleetSection('dispatch','equipment')">Assets</button>
+  <button class="outline" type="button" onclick="showFleetSection('links')">Linked Profiles</button>
+  <button class="outline" type="button" onclick="companySafety.open()">Safety &amp; Compliance</button>
+  <button class="outline" type="button" onclick="showFleetSection('policies')">Policies</button>
+  <button class="outline" type="button" onclick="showFleetSection('activity')">Activity Log</button>
+ </div>
+</dialog>
+<dialog class="office-profile-dialog" id="fleetProcessingSectionDialog" aria-labelledby="fleetProcessingEditorTitle">
+ <div class="office-profile-heading"><h2 id="fleetProcessingEditorTitle">Add Processing Section</h2><button class="outline" id="fleetProcessingEditorClose" type="button">Close</button></div>
+ <form id="fleetProcessingSectionForm">
+  <div class="field"><label for="fleetProcessingTitleInput">Section name</label><input id="fleetProcessingTitleInput" name="title" maxlength="80" required autofocus></div>
+  <div class="field"><label for="fleetProcessingBodyInput">Content</label><textarea id="fleetProcessingBodyInput" name="body" rows="5" maxlength="4000"></textarea></div>
+  <p class="muted" id="fleetProcessingEditorStatus" role="status"></p>
+  <button class="primary-btn" id="fleetProcessingEditorSave" type="submit">Save Section</button>
+ </form>
+</dialog>
 <dialog class="office-profile-dialog" id="hrTabsDialog" aria-labelledby="hrTabsDialogTitle">
  <div class="office-profile-heading"><h2 id="hrTabsDialogTitle">Manage HR Tabs</h2><button class="outline" type="button" id="hrTabsCancel">Close</button></div>
  <form id="hrTabsForm">
@@ -2385,6 +2408,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./annual-dot-checklist.js?v=1"></script>
 <script src="./annual-dot-inspections.js?v=truck-queue-1"></script>
 <script src="./fleet-truck-work-orders.js?v=1"></script>
+<script src="./fleet-processing-sections.js?v=1"></script>
 <script src="./fleet-equipment.js?v=annual-dot-work-orders-1"></script>
 <script src="./payroll-tax-jurisdictions.js?v=2"></script>
 <script src="./payroll-tax-new-york.js?v=2"></script>
@@ -2656,6 +2680,7 @@ async function signOut({remindClock=false}={}){
   fleetEquipment.reset();
  annualDotInspections.reset();
   fleetTruckWorkOrders.reset();
+  fleetProcessingSections.reset();
   fleetLoadState='loading';
   document.getElementById('fleetSetupForm').reset();
   document.getElementById('newEmployeeForm').reset();
@@ -3033,6 +3058,15 @@ async function loadUserData(){
 const fleetSectionTitles={dashboard:'Fleet Admin Dashboard',dispatch:'Dispatch',settings:'Fleet Settings',profiles:'Employee Profiles',links:'Linked Profiles'};
 const fleetAdminNav=document.getElementById('fleetAdminNav');
 const fleetAdminMenus=[...fleetAdminNav.querySelectorAll('details')];
+const companyRecordsOpen=document.getElementById('fleetCompanyRecordsOpen');
+const companyRecordsDialog=document.getElementById('fleetCompanyRecordsDialog');
+companyRecordsOpen.addEventListener('click',()=>{
+ closeFleetAdminMenus();
+ companyRecordsDialog.showModal();
+});
+document.getElementById('fleetCompanyRecordActions').addEventListener('click',event=>{
+ if(event.target.closest('button'))companyRecordsDialog.close();
+},true);
 function closeFleetAdminMenus(keep){
  for(const menu of fleetAdminMenus)if(menu!==keep)menu.open=false;
 }
@@ -3040,11 +3074,16 @@ function syncFleetAdminNav(page=document.querySelector('.page.active')?.id){
  const visible=Boolean(currentUser&&accountTypeFor(currentUser)==='fleet'&&page&&page!=='rigTrackerPasswordPage');
  fleetAdminNav.classList.toggle('hidden',!visible);
  document.getElementById('fleetDashboard').classList.toggle('hidden',!visible||page!=='fleetWorkspace'||fleetSection!=='dashboard');
- if(!visible)return;
+ if(!visible){
+  if(companyRecordsDialog.open)companyRecordsDialog.close();
+  return;
+ }
  const dispatchTab=document.querySelector('#dispatchTabs [aria-selected="true"]')?.dataset.dispatchTab;
  const tab=['equipment','drivers'].includes(dispatchTab)?dispatchTab:undefined;
  for(const button of fleetAdminNav.querySelectorAll('button')){
-  const active=page==='fleetWorkspace'
+  const active=button===companyRecordsOpen
+   ? page==='companySafetyPage'||(page==='fleetWorkspace'&&['links','policies','activity'].includes(fleetSection))
+   : page==='fleetWorkspace'
    ? button.dataset.fleetSection===fleetSection&&(fleetSection!=='dispatch'||button.dataset.fleetTab===tab)
    : button.dataset.fleetPage?.split(' ').includes(page);
   if(active)button.setAttribute('aria-current','page');
