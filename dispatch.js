@@ -39,6 +39,7 @@ const fleetDispatchApp = (() => {
   ];
   const loadTable = 'fleet_dispatch_loads';
   const savedLoadTable = 'fleet_dispatch_saved_loads';
+  const savedLoadTabsTable = 'fleet_dispatch_saved_load_tabs';
   const driverTable = 'fleet_dispatch_drivers';
   const locationTable = 'fleet_dispatch_locations';
   const addressParts = ['address', 'city', 'state', 'zip'];
@@ -646,13 +647,6 @@ const fleetDispatchApp = (() => {
     else if (driver.dial) window.location.href = 'sms:' + driver.dial;
   }
 
-  function lastContractAssignment(contract) {
-    return state.loads.reduce((last, load) => {
-      if (load.contract_load_id !== contract.id || !load.assigned_at) return last;
-      return !last || load.assigned_at > last.assigned_at ? load : last;
-    }, null);
-  }
-
   function deliverySchedule(load) {
     const stop = load.details.receivers?.[0];
     if (!stop) return '';
@@ -830,14 +824,9 @@ const fleetDispatchApp = (() => {
   function loadRow(load, actionLabel, action) {
     const row = element('article', '', 'dispatch-load-row');
     const info = element('div');
-    info.append(element('strong', load.status === 'contract'
-      ? 'Route ' + getRouteNumber(load) : proLabel(load.pro_number)));
-    const lastRun = load.status === 'contract' ? lastContractAssignment(load) : null;
-    const drivers = loadDrivers(lastRun || load);
-    const driverLabel = load.status === 'contract' && drivers
-      ? (lastRun ? 'Last assigned: ' : 'Saved driver: ') + drivers : drivers;
+    info.append(element('strong', proLabel(load.pro_number)));
     const number = getRouteNumber(load);
-    const label = [load.status !== 'contract' && number && 'Route ' + number, route(load), driverLabel].filter(Boolean).join(' · ');
+    const label = [number && 'Route ' + number, route(load), loadDrivers(load)].filter(Boolean).join(' · ');
     if (label) info.append(element('p', label));
     const { commodity, commodityOther, weightLbs, equipmentType, equipmentTypeOther, trailerDrop, trailerPickup } = load.details;
     const weight = Number(weightLbs);
@@ -853,7 +842,6 @@ const fleetDispatchApp = (() => {
     if (schedule) info.append(element('p', schedule));
     const actions = element('div', '', 'dispatch-actions');
     actions.append(button(actionLabel, action));
-    if (load.status === 'contract' && progressEnabled) actions.append(button('Route History', () => viewLoad(load)));
     row.append(info, actions);
     return row;
   }
@@ -879,25 +867,121 @@ const fleetDispatchApp = (() => {
     const list = byId('dispatchSavedLoadList');
     if (!list.childElementCount) status.textContent = 'Loading saved loads…';
     try {
-      const loads = await readRecords(scope, savedLoadTable, 'name', true);
+      const [loads, groups] = await Promise.all([
+        readRecords(scope, savedLoadTable, 'name', true),
+        readRecords(scope, savedLoadTabsTable, 'name', true)
+      ]);
       if (state !== scope || scope.savedLoadsRequest !== request) return;
-      status.textContent = loads.length ? '' : 'No saved loads yet. Open a load and choose Save Load.';
-      list.replaceChildren(...loads.map(load => {
-        const row = element('article', '', 'dispatch-load-row');
-        const info = element('div');
-        info.append(element('strong', load.name));
-        const summary = [route(load), loadDrivers(load)].filter(Boolean).join(' · ');
-        if (summary) info.append(element('p', summary));
-        const actions = element('div', '', 'dispatch-actions');
-        const remove = button('Remove', () => void removeSavedLoad(load, remove));
-        remove.setAttribute('aria-label', 'Remove saved load ' + load.name);
-        actions.append(button('Redispatch', () => openLoad(load, 'saved')), remove);
-        row.append(info, actions);
-        return row;
-      }));
+      scope.savedLoads = loads;
+      scope.savedLoadGroups = groups;
+      paintSavedLoads(scope);
     } catch {
       if (state === scope && scope.savedLoadsRequest === request) status.textContent = 'Could not load saved loads. Select Saved Loads to retry.';
     }
+  }
+
+  function paintSavedLoads(scope, focus = false) {
+    const groups = scope.savedLoadGroups;
+    const tabs = [{id:'all',name:'All'},{id:'unsorted',name:'Unsorted'},...groups];
+    if (!tabs.some(tab => tab.id === scope.savedLoadTab)) scope.savedLoadTab = 'all';
+    const selected = scope.savedLoadTab;
+    const loads = scope.savedLoads.filter(load => selected === 'all' || (load.saved_tab_id || 'unsorted') === selected);
+    const nav = byId('dispatchSavedLoadTabs');
+    nav.replaceChildren(...tabs.map(tab => {
+      const control = button(tab.name,() => {
+        scope.savedLoadTab = tab.id;
+        paintSavedLoads(scope,true);
+      });
+      control.setAttribute('aria-pressed',String(selected === tab.id));
+      return control;
+    }));
+    if (focus) nav.querySelector('[aria-pressed="true"]').focus();
+    const custom = groups.some(tab => tab.id === selected);
+    toggle('dispatchSavedLoadRenameTab',custom);
+    toggle('dispatchSavedLoadRemoveTab',custom);
+    byId('dispatchSavedLoadAddTab').disabled = false;
+    byId('dispatchSavedLoadStatus').textContent = loads.length ? '' : selected === 'all'
+      ? 'No saved loads yet. Open a load and choose Save Load.' : 'No saved loads in this tab.';
+    byId('dispatchSavedLoadList').replaceChildren(...loads.map(load => {
+      const row = element('article', '', 'dispatch-load-row');
+      const info = element('div');
+      info.append(element('strong', load.name));
+      const summary = [route(load), loadDrivers(load)].filter(Boolean).join(' · ');
+      if (summary) info.append(element('p', summary));
+      const actions = element('div', '', 'dispatch-actions');
+      if (groups.length) {
+        const label = element('label','Move to tab','saved-load-tab-picker');
+        const picker = element('select');
+        picker.setAttribute('aria-label','Move ' + load.name + ' to tab');
+        picker.append(new Option('Unsorted',''),...groups.map(tab => new Option(tab.name,tab.id)));
+        picker.value = load.saved_tab_id || '';
+        picker.addEventListener('change',() => void moveSavedLoad(scope,load,picker));
+        label.append(picker);
+        actions.append(label);
+      }
+      const remove = button('Remove', () => void removeSavedLoad(load, remove));
+      remove.setAttribute('aria-label', 'Remove saved load ' + load.name);
+      actions.append(button('Redispatch', () => openLoad(load, 'saved')), remove);
+      row.append(info, actions);
+      return row;
+    }));
+  }
+
+  async function moveSavedLoad(scope,load,picker) {
+    if (state !== scope || picker.disabled) return;
+    picker.disabled = true;
+    try {
+      const {data,error} = await scope.client.from(savedLoadTable).update({saved_tab_id:picker.value || null})
+        .eq('fleet_id',scope.fleetId).eq('id',load.id).select('id').maybeSingle();
+      if (state !== scope) return;
+      if (error || !data) throw error || Error('This saved load is unavailable.');
+      await readSavedLoads(scope);
+    } catch (error) {
+      if (state === scope) {
+        showToast(error.code === '23503' ? 'That tab is unavailable.' : error.message || 'Could not move the saved load.');
+        picker.value = load.saved_tab_id || '';
+        await readSavedLoads(scope);
+      }
+    } finally { picker.disabled = false; }
+  }
+
+  async function changeSavedLoadTab(action,control) {
+    const scope = state;
+    if (!scope?.access.dispatch || !scope.savedLoadGroups || scope.savingSavedTab) return;
+    const current = scope.savedLoadGroups.find(tab => tab.id === scope.savedLoadTab);
+    if (action !== 'add' && !current) return;
+    let name;
+    if (action === 'remove') {
+      if (!window.confirm('Remove ' + current.name + '? Its loads will move to Unsorted.')) return;
+    } else {
+      name = window.prompt('Name this saved load tab',action === 'rename' ? current.name : '')?.trim();
+      if (!name) return;
+      if (name.length > 80 || ['all','unsorted'].includes(name.toLowerCase())) {
+        showToast('Use up to 80 characters and a name other than All or Unsorted.');
+        return;
+      }
+    }
+    control.disabled = scope.savingSavedTab = true;
+    try {
+      const table = scope.client.from(savedLoadTabsTable);
+      const query = action === 'add' ? table.insert({fleet_id:scope.fleetId,name}) :
+        (action === 'rename' ? table.update({name}) : table.delete()).eq('fleet_id',scope.fleetId).eq('id',current.id);
+      const {data,error} = await query.select('id').maybeSingle();
+      if (state !== scope) return;
+      if (error || !data) throw error || Error('This saved load tab is unavailable.');
+      scope.savedLoadTab = action === 'remove' ? 'unsorted' : data.id;
+      await readSavedLoads(scope);
+    } catch (error) {
+      if (state === scope) showToast(error.code === '23505' ? 'A saved load tab already uses that name.' :
+        error.message || 'Could not update the saved load tab.');
+    } finally {
+      scope.savingSavedTab = false;
+      control.disabled = false;
+    }
+  }
+
+  for (const [action,id] of [['add','dispatchSavedLoadAddTab'],['rename','dispatchSavedLoadRenameTab'],['remove','dispatchSavedLoadRemoveTab']]) {
+    byId(id).addEventListener('click',event => void changeSavedLoadTab(action,event.currentTarget));
   }
 
   async function saveLoadForRedispatch(load) {
@@ -962,7 +1046,6 @@ const fleetDispatchApp = (() => {
     const compareAlerts = (a, b) => urgency(b) - urgency(a);
     const matching = current.filter(load => matchesLoad(load, search));
     const drafts = state.loads.filter(load => load.status === 'draft' && !load.return_of && assigned(load) && matchesLoad(load, search));
-    const contracts = state.loads.filter(load => load.status === 'contract');
     const completedAt = load => load.progress?.completedAt || load.updated_at;
     const history = state.loads.filter(load => load.status === 'completed' && assigned(load))
       .sort((a, b) => Date.parse(completedAt(b)) - Date.parse(completedAt(a)));
@@ -1006,8 +1089,6 @@ const fleetDispatchApp = (() => {
     if (progressEnabled) checkWatchedHolds();
     toggle('dispatchDraftSection', drafts.length > 0);
     byId('dispatchDraftList').replaceChildren(...drafts.map(load => loadRow(load, 'Open Draft', () => openLoad(load))));
-    byId('dispatchContractEmpty').textContent = contracts.length || !state.loaded ? '' : 'No contract loads.';
-    byId('dispatchContractList').replaceChildren(...contracts.map(load => loadRow(load, 'Use Contract', () => openLoad(load, 'contract'))));
     byId('dispatchHistoryEmpty').textContent = history.length || !state.loaded ? '' : 'No completed loads' + (driver ? ' for ' + driver.name : '') + '.';
     toggle('dispatchHistoryTable', history.length > 0);
     byId('dispatchHistoryList').replaceChildren(...history.map(load => {
@@ -1435,10 +1516,9 @@ const fleetDispatchApp = (() => {
       : edit.failed ? 'Could not assign a PRO number.' : 'A PRO number is assigned when you start entering the load.';
     toggle('dispatchProRetry', edit.failed && !edit.pending);
     toggle('dispatchSaveDraft', status !== 'completed' && status !== 'current');
-    toggle('dispatchSaveContract', status !== 'completed' && status !== 'current');
     toggle('dispatchComplete', status === 'current');
     byId('dispatchSubmit').textContent = status === 'current' || status === 'completed' ? 'Save Changes' : 'Submit';
-    for (const id of ['dispatchSubmit', 'dispatchSaveDraft', 'dispatchSaveContract', 'dispatchComplete', 'dispatchNewLoad']) {
+    for (const id of ['dispatchSubmit', 'dispatchSaveDraft', 'dispatchComplete', 'dispatchNewLoad']) {
       byId(id).disabled = edit.saving || edit.waitingForRoute || (id !== 'dispatchNewLoad' && Boolean(readOnly));
     }
     const progress = getLoad(edit.row?.id)?.progress;
@@ -1611,19 +1691,17 @@ const fleetDispatchApp = (() => {
   function installEditor(row = null, reuse = '') {
     cancelRouteEstimate();
     resetEditorZips();
-    const fromContract = reuse === 'contract';
     const data = row?.details ?? {};
     edit = {
       row: reuse ? null : row,
       id: reuse ? null : row?.id,
       pro: reuse ? null : row?.pro_number,
-      contractId: fromContract ? row.id : reuse ? null : row?.contract_load_id,
+      contractId: reuse ? null : row?.contract_load_id,
       truckFromDriver: data.truckFromDriver === 'yes',
-      trailerFromDriver: !fromContract && data.trailerFromDriver === 'yes'
+      trailerFromDriver: data.trailerFromDriver === 'yes'
     };
     form.reset();
     for (const key of formDetails) {
-      if (fromContract && ['brokerLoadNumber', 'fuelSurchargeOverride', 'firstLegEmptyMiles'].includes(key)) continue;
       const field = form.elements[key];
       if (field.type === 'checkbox') field.checked = data[key] === field.value;
       else if (key === 'trailerPickupMode') field.value = data[key] === 'bobtail' ? 'bobtail' : 'trailer';
@@ -1635,14 +1713,13 @@ const fleetDispatchApp = (() => {
     edit.autoRouteMiles = row?.status !== 'completed' && (Boolean(edit.routeMilesZips) || !loadedMiles.value);
     if (edit.routeMilesZips) routeMessage('ZIP-center driving estimate. You can edit these miles.',true);
     else routeMessage(loadedMiles.value ? '' : 'Enter ZIPs for all stops to estimate loaded miles.');
-    const assignment = fromContract ? lastContractAssignment(row) || row : row;
     paintDriverOptions();
-    form.elements.driver1.value = assignment?.driver_id ?? '';
-    form.elements.driver2.value = assignment?.second_driver_id ?? '';
+    form.elements.driver1.value = row?.driver_id ?? '';
+    form.elements.driver2.value = row?.second_driver_id ?? '';
     form.elements.trailerNumber.placeholder = '';
-    if (fromContract || !row || row.status === 'draft') fillDriverEquipment(edit.truckFromDriver, edit.trailerFromDriver);
-    form.elements.secondDriverMode.value = assignment?.second_driver_id ? 'assigned'
-      : assignment?.details?.secondDriverMode === 'unknown' ? 'unknown' : 'none';
+    if (!row || row.status === 'draft') fillDriverEquipment(edit.truckFromDriver, edit.trailerFromDriver);
+    form.elements.secondDriverMode.value = row?.second_driver_id ? 'assigned'
+      : data.secondDriverMode === 'unknown' ? 'unknown' : 'none';
     const newStopIds = new Map();
     for (const [kind, source] of [['pickup', data.pickups], ['receiver', data.receivers]]) {
       stops[kind].replaceChildren();
@@ -1659,7 +1736,6 @@ const fleetDispatchApp = (() => {
       form.elements.routeNumber.readOnly = Boolean(edit.contractId);
       if (edit.contractId) form.elements.routeNumber.value = getRouteNumber(getLoad(edit.contractId)) || '';
     }
-    if (fromContract && form.elements.pickupNumber) form.elements.pickupNumber.value = '';
     toggle('dispatchLegacyEmptyRate', Boolean(data.emptyRate));
     const attachment = edit.row?.details.rateConfirmation;
     ratePhotoStatus.textContent = attachment ? 'Saved document · ' + attachment.name : '';
@@ -1869,15 +1945,11 @@ const fleetDispatchApp = (() => {
         }
         details.rateConfirmation = { path, name: photo.file.name.slice(0, 255) };
       }
-      if (status === 'contract') {
-        details.routeNumber ||= 'R-' + number;
-        details.pickupNumber = '';
-      }
       const payload = {
         details, status,
         driver_id: driver1,
         second_driver_id: driver2,
-        contract_load_id: status === 'contract' ? null : draft.contractId || null
+        contract_load_id: draft.contractId || null
       };
       let result;
       if (draft.row) {
@@ -1900,9 +1972,8 @@ const fleetDispatchApp = (() => {
       }
       const saved = result.data;
       mergeLoad(saved, true);
-      const tab = status === 'contract' ? 'contract' : status === 'completed' ? 'history' : 'current';
+      const tab = status === 'completed' ? 'history' : 'current';
       const message = status === 'current' ? ' saved to Current Loads.' : status === 'draft' ? ' saved as a draft.'
-        : status === 'contract' ? ' saved to Contract Loads.'
         : wasCompleted ? ' updated in Load History.' : ' moved to Load History.';
       showToast(proLabel(number) + message);
       installEditor();
@@ -2340,7 +2411,7 @@ const fleetDispatchApp = (() => {
       openLoad(latest);
       return;
     }
-    const tab = latest.status === 'contract' ? 'contract' : latest.status === 'completed' ? 'history' : 'current';
+    const tab = ['completed','contract'].includes(latest.status) ? 'history' : 'current';
     selectTab(returnTab || tab, false, 'detail');
     watchLoad(latest.id);
     progressView.show(latest.id);
@@ -2777,10 +2848,13 @@ const fleetDispatchApp = (() => {
     byId('dispatchDriverSearch').value = '';
     byId('dispatchDriverFilter').value = '';
     for (const id of ['dispatchRailList', 'dispatchTransitList', 'dispatchWorkingList', 'dispatchIssueList', 'dispatchDayList',
-      'dispatchDraftList', 'dispatchContractList', 'dispatchSavedLoadList',
+      'dispatchDraftList', 'dispatchSavedLoadList', 'dispatchSavedLoadTabs',
       'dispatchHistoryList', 'dispatchDriversList', 'dispatchDriverUpdates', 'dispatchPickups', 'dispatchReceivers',
       'dispatchShipperContacts', 'dispatchReceiverContacts']) byId(id).replaceChildren();
     byId('dispatchSavedLoadStatus').textContent = '';
+    byId('dispatchSavedLoadAddTab').disabled = true;
+    toggle('dispatchSavedLoadRenameTab',false);
+    toggle('dispatchSavedLoadRemoveTab',false);
     toggle('dispatchReadError', false);
   }
 

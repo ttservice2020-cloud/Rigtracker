@@ -201,7 +201,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-account-page form button{margin-top:14px}
 .fleet-workspace{max-width:1180px;margin:0 auto}
 .fleet-dashboard-layout{display:grid;gap:20px}
-.fleet-admin-nav{position:relative;z-index:21;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;max-width:590px;margin:0 auto 10px max(0px,calc((100% - 1180px)/2));padding:3px;border:1px solid #263e5b;border-radius:12px;background:#101824}
+.fleet-admin-nav{position:relative;z-index:21;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto auto minmax(0,1fr);gap:4px;max-width:590px;margin:0 auto 10px max(0px,calc((100% - 1180px)/2));padding:3px;border:1px solid #263e5b;border-radius:12px;background:#101824}
 .fleet-admin-menu{position:relative;min-width:0}
 .fleet-admin-nav :is(summary,button){display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:none;color:var(--white);font-weight:700;cursor:pointer}
 .fleet-admin-nav>button,.fleet-admin-menu summary{justify-content:center;list-style:none;text-align:center;padding:6px 4px;gap:5px;font-size:14px}
@@ -301,11 +301,13 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .bol-paperwork{display:grid;gap:8px;margin-top:12px}
 .bol-paperwork .dispatch-actions{margin-top:4px}
 @media(max-width:660px){
- .fleet-admin-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-width:420px}
- .fleet-admin-menu{position:static}
+ .fleet-admin-nav{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;max-width:420px}
+ .fleet-admin-nav>button{grid-column:span 4}
+ .fleet-admin-menu{position:static;grid-column:span 3}
  .fleet-admin-nav>button,.fleet-admin-menu summary{gap:5px;padding:6px 3px;font-size:clamp(12px,2.65vw,16px)}
  .fleet-admin-menu-items{inset-inline:0;width:auto}
 }
+@media(max-width:350px){.fleet-admin-menu{grid-column:span 6}}
 @media(max-width:700px){
  .fleet-dashboard-layout{gap:18px}
  .fleet-dashboard-nav{padding:6px}
@@ -351,6 +353,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .company-driver-record-nav{display:flex;flex-wrap:wrap;gap:8px}
 .company-driver-record-nav button[aria-pressed="true"]{background:#173a58;border-color:#358ce0;color:#edf6ff}
 .company-driver-record-nav button{min-height:42px}
+.saved-load-tab-picker{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}
+.saved-load-tab-picker select{min-width:0;max-width:100%;min-height:42px;padding:6px 8px;border:1px solid #344d6a;border-radius:8px;background:#0b1420;color:var(--white)}
 .fleet-payroll-nav{display:none;margin-bottom:16px}
 #appHeader.fleet-header + main .fleet-payroll-nav{display:flex}
 .fleet-payroll-nav button[aria-current="page"]{background:#173a58;border-color:#358ce0;color:#edf6ff}
@@ -505,7 +509,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div class="fleet-admin-menu-items">
     <button type="button" data-fleet-section="dispatch" onclick="showFleetSection('dispatch')">Dispatch</button>
     <button type="button" data-fleet-section="dispatch" data-fleet-tab="drivers" onclick="showFleetSection('dispatch','drivers')">Drivers</button>
-    <button type="button" data-fleet-page="fleetBolPaymentsPage" onclick="fleetBolPayments.open(adminFleetId)">Load Processing</button>
     <button type="button" data-fleet-page="driverLoadsPage driverLoadDetailPage" onclick="fleetAdminDriver.open('loads')">My Loads</button>
     <button type="button" data-fleet-page="fleetAdminDriverPage" onclick="fleetAdminDriver.open()">My Driver Profile</button>
     <button type="button" data-fleet-page="fleetOfficeMessagesPage" onclick="fleetOfficeCommunications.open()">Office Messages <span class="office-message-badge hidden" data-office-unread aria-hidden="true"></span></button>
@@ -517,6 +520,13 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div class="fleet-admin-menu-items">
     <button type="button" data-fleet-page="hrTaxFormsPage" onclick="showFleetSection('hr')">HR</button>
     <button type="button" data-fleet-page="companyPayrollPage officePayrollPage" id="companyFleetPayrollButton" onclick="showFleetSection('payroll')"><span class="payroll-label">Payroll</span></button>
+   </div>
+  </details>
+  <details class="fleet-admin-menu">
+   <summary>Processing</summary>
+   <div class="fleet-admin-menu-items">
+    <button type="button" data-fleet-page="fleetBolPaymentsPage" onclick="fleetBolPayments.open(adminFleetId)">Load Processing</button>
+    <button type="button" data-fleet-page="fleetTruckWorkOrdersPage" onclick="fleetTruckWorkOrders.open(adminFleetId)">Truck Work Orders</button>
    </div>
   </details>
   <details class="fleet-admin-menu">
@@ -767,7 +777,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
         <button id="dispatch-tab-current" type="button" role="tab" aria-selected="true" aria-controls="dispatch-panel-current" data-dispatch-tab="current">Current Loads</button>
         <button id="dispatch-tab-create" type="button" role="tab" aria-selected="false" aria-controls="dispatch-panel-create" data-dispatch-tab="create" tabindex="-1">Create a Load</button>
         <button id="dispatch-tab-saved" type="button" role="tab" aria-selected="false" aria-controls="dispatch-panel-saved" data-dispatch-tab="saved" tabindex="-1">Saved Loads</button>
-        <button id="dispatch-tab-contract" type="button" role="tab" aria-selected="false" aria-controls="dispatch-panel-contract" data-dispatch-tab="contract" tabindex="-1">Contract Loads</button>
         <button id="dispatch-tab-history" type="button" role="tab" aria-selected="false" aria-controls="dispatch-panel-history" data-dispatch-tab="history" tabindex="-1">Load History</button>
         <button id="dispatch-tab-processing" type="button" role="tab" aria-selected="false" aria-controls="dispatch-panel-processing" data-dispatch-tab="processing" tabindex="-1">Load Processing</button>
         <button id="dispatch-tab-day" type="button" role="tab" aria-selected="false" aria-controls="dispatch-panel-day" data-dispatch-tab="day" tabindex="-1">Past 14 Days</button>
@@ -1097,7 +1106,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
          <div class="dispatch-actions">
           <button class="primary-btn" id="dispatchSubmit" type="submit" value="current">Submit</button>
           <button class="outline" id="dispatchSaveDraft" type="submit" value="draft" formnovalidate>Save Draft</button>
-          <button class="outline" id="dispatchSaveContract" type="submit" value="contract" formnovalidate>Save as Contract</button>
           <button class="outline hidden" id="dispatchComplete" type="button">Mark Completed</button>
           <button class="outline" id="dispatchNewLoad" type="button">New Load</button>
          </div>
@@ -1133,12 +1141,14 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
         </div>
        </section>
        <section id="dispatch-panel-saved" class="dispatch-panel hidden" role="tabpanel" aria-labelledby="dispatch-tab-saved" tabindex="0">
+        <nav class="company-driver-record-nav" id="dispatchSavedLoadTabs" aria-label="Saved load tabs"></nav>
+        <div class="dispatch-actions">
+         <button type="button" class="outline" id="dispatchSavedLoadAddTab" disabled>Add Tab</button>
+         <button type="button" class="outline hidden" id="dispatchSavedLoadRenameTab">Rename Tab</button>
+         <button type="button" class="outline hidden" id="dispatchSavedLoadRemoveTab">Remove Tab</button>
+        </div>
         <p id="dispatchSavedLoadStatus" class="muted" role="status"></p>
         <div id="dispatchSavedLoadList" class="dispatch-load-list"></div>
-       </section>
-       <section id="dispatch-panel-contract" class="dispatch-panel hidden" role="tabpanel" aria-labelledby="dispatch-tab-contract" tabindex="0">
-        <p id="dispatchContractEmpty" class="muted" role="status"></p>
-        <div id="dispatchContractList" class="dispatch-load-list"></div>
        </section>
        <section id="dispatch-panel-history" class="dispatch-panel hidden" role="tabpanel" aria-labelledby="dispatch-tab-history" tabindex="0">
         <p id="dispatchHistoryEmpty" class="muted" role="status"></p>
@@ -1867,6 +1877,20 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     </section>
    </div>
   </section>
+  <section id="fleetTruckWorkOrdersPage" class="page fleet-account-page" aria-labelledby="fleetTruckWorkOrdersHeading">
+   <div class="page-head"><div>
+    <button class="back" type="button" onclick="showFleetSection('dashboard')">← Back to Dashboard</button>
+    <h1 id="fleetTruckWorkOrdersHeading">Truck Work Orders</h1>
+   </div></div>
+   <form class="panel bol-search" id="fleetTruckWorkOrderFilters">
+    <div class="field"><label for="fleetTruckWorkOrderStatusFilter">Status</label><select id="fleetTruckWorkOrderStatusFilter" name="status"><option value="open">Open</option><option value="completed">Completed</option></select></div>
+    <div class="field"><label for="fleetTruckWorkOrderUnitFilter">Truck unit</label><input id="fleetTruckWorkOrderUnitFilter" name="unit" type="search" maxlength="40"></div>
+    <button class="outline" type="submit">Search</button>
+   </form>
+   <p id="fleetTruckWorkOrderStatus" class="muted" role="status"></p>
+   <div id="fleetTruckWorkOrderList" class="dispatch-load-list"></div>
+   <button class="outline hidden" id="fleetTruckWorkOrderMore" type="button">Load More</button>
+  </section>
   <section id="fleetBolPaymentsPage" class="page fleet-account-page" aria-labelledby="fleetBolPaymentsHeading">
    <div class="page-head">
     <div><button class="back" type="button" id="fleetBolBack">← Back to Dashboard</button><h1 id="fleetBolPaymentsHeading">Load Processing</h1></div>
@@ -2351,7 +2375,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-route-miles.js?v=1"></script>
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
-<script src="./dispatch.js?v=fleet-dropdowns-1"></script>
+<script src="./dispatch.js?v=saved-load-tabs-1"></script>
 <script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
@@ -2359,7 +2383,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </dialog>
 <div id="annualDotPrint"></div>
 <script src="./annual-dot-checklist.js?v=1"></script>
-<script src="./annual-dot-inspections.js?v=work-orders-1"></script>
+<script src="./annual-dot-inspections.js?v=truck-queue-1"></script>
+<script src="./fleet-truck-work-orders.js?v=1"></script>
 <script src="./fleet-equipment.js?v=annual-dot-work-orders-1"></script>
 <script src="./payroll-tax-jurisdictions.js?v=2"></script>
 <script src="./payroll-tax-new-york.js?v=2"></script>
@@ -2630,6 +2655,7 @@ async function signOut({remindClock=false}={}){
   fleetDispatchApp.reset();
   fleetEquipment.reset();
  annualDotInspections.reset();
+  fleetTruckWorkOrders.reset();
   fleetLoadState='loading';
   document.getElementById('fleetSetupForm').reset();
   document.getElementById('newEmployeeForm').reset();

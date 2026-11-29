@@ -140,6 +140,13 @@ const annualDotInspections = (() => {
     }
   }
 
+  function openQueuedWorkOrder(equipmentId,reportId,host,refresh) {
+    if (!currentUser) return;
+    const view = {equipmentId,host,user:currentUser,refresh};
+    views.set(host,view);
+    return openWorkOrder(view,reportId);
+  }
+
   function paintWorkOrder(view,order) {
     title.textContent = (order.test ? 'Test work order #' : 'Work order #')+order.number+' · Unit '+order.unit_number;
     const details = element('section');
@@ -429,5 +436,5 @@ const annualDotInspections = (() => {
     clearPrint();
   }
 
-  return {show,showWorkOrders,openMechanic,clear,reset};
+  return {show,showWorkOrders,openQueuedWorkOrder,openMechanic,clear,reset};
 })();
