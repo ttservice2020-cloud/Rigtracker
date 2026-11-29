@@ -28,6 +28,8 @@ const officeTools = (() => {
   let officeShift;
 
   const has = permission => Boolean(employee && (employee.office_is_official || employee.office_permissions.includes(permission)));
+  const canEditEmployeeCards = () => Boolean(currentUser && (accountTypeFor(currentUser) === 'fleet' ||
+    (employee?.office_can_edit_employee_cards && !employee.password_required)));
   const canLinkProfiles = () => Boolean(employee?.office_is_official && employee.office_can_link_profiles && !employee.password_required);
   const fuelSettingsFleet = () => employee?.office_can_manage_fuel_settings && !employee.password_required ? employee.fleet_id : null;
   const messagesAllowed = () => Boolean(employee && !employee.password_required && ['messages','dispatch','assets','policies'].some(has));
@@ -39,7 +41,7 @@ const officeTools = (() => {
       const key = tab.dataset.officeTool;
       const available = key === 'review-issue' || key === 'hr' ? Boolean(employee && !employee.password_required)
         : key === 'office_messages' ? Boolean(employee && !employee.password_required)
-        : key === 'profiles' ? employee?.office_can_manage_profiles
+        : key === 'profiles' ? employee?.office_can_manage_profiles || canEditEmployeeCards()
         : key === 'link-profiles' ? canLinkProfiles()
         : key === 'equipment' ? has('dispatch') || has('assets')
         : key === 'safety' ? employee?.office_is_official : key === 'messages' ? messagesAllowed()
@@ -150,7 +152,7 @@ const officeTools = (() => {
 
   function readEmployee(user) {
     return supabaseClient.from('fleet_employees')
-      .select('fleet_id,employee_id,office_role,office_is_official,office_can_manage_profiles,office_can_link_profiles,office_can_manage_fuel_settings,office_permissions,password_required')
+      .select('fleet_id,employee_id,office_role,office_is_official,office_can_manage_profiles,office_can_edit_employee_cards,office_can_link_profiles,office_can_manage_fuel_settings,office_permissions,password_required')
       .eq('user_id',user.id).maybeSingle();
   }
 
@@ -201,14 +203,25 @@ const officeTools = (() => {
       tr.insertCell().textContent = value;
     }
     const actions = tr.insertCell();
+    const controls = document.createElement('div');
+    controls.className = 'office-employee-card-actions';
+    if (canEditEmployeeCards()) {
+      const control = document.createElement('button');
+      control.className = 'outline';
+      control.type = 'button';
+      control.textContent = 'Edit Employee Card';
+      control.addEventListener('click',() => employeeCards.open(fleet,row,() => loadRoster(prefix,fleet)));
+      controls.append(control);
+    }
     if (row.can_edit) {
       const control = document.createElement('button');
       control.className = 'outline';
       control.type = 'button';
       control.textContent = 'Edit Profile';
       control.addEventListener('click',()=>editProfile(row,fleet,prefix));
-      actions.append(control);
+      controls.append(control);
     }
+    actions.append(controls);
     return tr;
   }
 
@@ -222,7 +235,8 @@ const officeTools = (() => {
     visible(prefix+'Table',false);
     status.textContent = 'Loading profiles…';
     try {
-      const rows = await rpc('list',fleet);
+      const rows = await (accountTypeFor(user) === 'fleet' || employee?.office_can_manage_profiles
+        ? rpc('list',fleet) : employeeCards.list(fleet));
       if (currentUser !== user || requests.get(prefix) !== request) return;
       if (!rows.length) { status.textContent = 'No Office profiles yet.'; return; }
       byId(prefix+'Rows').replaceChildren(...rows.map(row=>rosterRow(row,fleet,prefix)));
@@ -323,6 +337,7 @@ const officeTools = (() => {
     visible('officeProfileHrTaxForms',hrTaxForms.canManage());
     byId('officeProfileDesignation').value = row.office_is_official ? 'official' : 'unofficial';
     byId('officeProfileManage').checked = row.office_can_manage_profiles;
+    byId('officeProfileEditCards').checked = Boolean(row.office_can_edit_employee_cards);
     byId('officeProfileLink').checked = Boolean(row.office_can_link_profiles);
     byId('officeProfileFuelSettings').checked = Boolean(row.office_can_manage_fuel_settings);
     visible('officeProfileDesignationFields',admin);
@@ -382,6 +397,7 @@ const officeTools = (() => {
     if (editing?.admin) {
       settings.is_official = byId('officeProfileDesignation').value === 'official';
       settings.can_manage_profiles = byId('officeProfileManage').checked;
+      settings.can_edit_employee_cards = byId('officeProfileEditCards').checked;
       settings.can_link_profiles = settings.is_official && byId('officeProfileLink').checked;
       settings.can_manage_fuel_settings = byId('officeProfileFuelSettings').checked;
     }
@@ -592,6 +608,7 @@ const officeTools = (() => {
     officeShift = null;
     byId('officeClockWidget').classList.add('hidden');
     if (dialog.open) dialog.close();
+    employeeCards.reset();
     passwordForm.reset();
     clearRateForm();
     for (const id of ['officeProfilesRows','officeHourlyRows','officeProfilePermissionOptions']) byId(id).replaceChildren();

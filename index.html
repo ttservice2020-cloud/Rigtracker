@@ -327,7 +327,19 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .employee-access-list label{display:flex;align-items:center;gap:8px}
 .employee-access-list input{accent-color:var(--accent);width:18px;height:18px;flex:none}
 .employee-setup-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.employee-create.panel{padding:0;margin:8px 0}
+.employee-create>summary{min-height:44px;padding:12px 14px;cursor:pointer;font-weight:700;border-radius:14px}
+.employee-create>summary:focus-visible{outline:2px solid var(--accent-hover);outline-offset:-2px}
+.employee-create[open]>summary{border-bottom:1px solid #2b4059;border-radius:14px 14px 0 0}
+.employee-create>form{padding:14px}
+#fleetManagement>section.panel{margin-top:8px}
 #fleetEmployeeTable table{min-width:0}
+.office-employee-card-actions{display:flex;flex-wrap:wrap;gap:6px}
+.office-employee-card-signature{margin:12px 0}
+.office-employee-card-signature img{display:block;width:auto;max-width:100%;max-height:108px;margin:8px 0;border:1px solid #344d6a;border-radius:8px;background:white}
+.office-employee-card-signature input[type="file"]{max-width:100%;min-width:0}
+.office-employee-card-vacation{margin:14px 0}
+.office-employee-card-vacation p{margin:2px 0 0}
 @media(max-width:600px){.fleet-account-fields{grid-template-columns:1fr}}
 .message-history{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:10px}
 .message-history>li{max-inline-size:min(84%,42rem);padding:10px 13px;border:1px solid #30445e;border-radius:15px 15px 15px 4px;background:#101d2d;overflow-wrap:anywhere}
@@ -1317,8 +1329,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
       <button class="outline" type="button" onclick="showFleetSection('settings')">Open Fleet Settings</button>
      </div>
      <div class="hidden" id="fleetManagement">
-      <form class="panel" id="newEmployeeForm" onsubmit="createFleetEmployee(event)">
-       <h2 id="employeeSetupHeading">Create Office employee</h2>
+      <details class="panel employee-create" id="employeeCreatePanel">
+       <summary>Create Employee Profile</summary>
+      <form id="newEmployeeForm" onsubmit="createFleetEmployee(event)">
+       <h2 id="employeeSetupHeading">Employee details</h2>
        <fieldset class="employee-setup-step" id="employeeDetailsStep">
        <div class="form-grid fleet-account-fields">
         <div class="field"><label for="newEmployeeFirstName">First name</label><input id="newEmployeeFirstName" type="text" autocomplete="off" maxlength="100" required></div>
@@ -1379,6 +1393,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
         <button class="primary-btn" id="employeeSetupSubmit" type="submit">Next</button>
        </div>
       </form>
+      </details>
       <section class="panel">
        <h2>Employee roster</h2>
        <p id="fleetEmployeeStatus" role="status">Loading profiles…</p>
@@ -2197,6 +2212,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <div id="officeProfileDesignationFields">
    <div class="field"><label for="officeProfileDesignation">Designation</label><select id="officeProfileDesignation"><option value="unofficial">Unofficial</option><option value="official">Official</option></select></div>
    <label class="office-toggle"><input type="checkbox" id="officeProfileManage" role="switch"> Manage Employee Profiles</label>
+   <label class="office-toggle"><input type="checkbox" id="officeProfileEditCards" role="switch"> Edit Employee Cards</label>
   </div>
   <label class="office-toggle hidden" id="officeProfileLinkAccess"><input type="checkbox" id="officeProfileLink" role="switch"> Link RigTracker Profiles</label>
   <p class="muted hidden" id="officeProfileOfficialAccess">Officials can open standard Office tools and view driver Documents, Pay Settlements, and Tax Information.</p>
@@ -2211,6 +2227,36 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <div class="employee-setup-actions"><button class="outline" id="officeGeneratePassword" type="button">Generate</button><button class="outline" id="officeCopyPassword" type="button">Copy</button><button class="primary-btn" type="submit">Set Temporary Password</button></div>
  </form>
  <p class="muted" id="officeProfileStatus" role="status"></p>
+</dialog>
+<dialog class="office-profile-dialog" id="officeEmployeeCardDialog" aria-labelledby="officeEmployeeCardTitle">
+ <div class="office-profile-heading">
+  <div><h2 id="officeEmployeeCardTitle">Edit Employee Card</h2><p class="muted" id="officeEmployeeCardIdentity"></p></div>
+  <button class="outline" id="officeEmployeeCardClose" type="button">Close</button>
+ </div>
+ <form id="officeEmployeeCardForm" class="hidden">
+  <fieldset class="employee-setup-step" id="officeEmployeeCardFields">
+   <div class="dispatch-fields">
+    <div class="field"><label for="employeeCardFirstName">First name</label><input id="employeeCardFirstName" name="first_name" maxlength="100" required></div>
+    <div class="field"><label for="employeeCardLastName">Last name</label><input id="employeeCardLastName" name="last_name" maxlength="100" required></div>
+    <div class="field"><label for="employeeCardEmail">Contact email</label><input id="employeeCardEmail" name="contact_email" type="email" maxlength="254"></div>
+    <div class="field"><label for="employeeCardPhone">Phone</label><input id="employeeCardPhone" name="phone" type="tel" maxlength="40"></div>
+    <div class="field"><label for="employeeCardBirthDate">Date of birth</label><input id="employeeCardBirthDate" name="date_of_birth" type="date"></div>
+    <div class="field"><label for="employeeCardPayType">Pay type</label><select id="employeeCardPayType" name="pay_type"><option value="">Select pay type</option><option value="hourly">Hourly</option><option value="salary">Salary</option></select></div>
+   </div>
+   <div class="field office-employee-card-signature">
+    <label for="employeeCardSignatureFile">Electronic signature</label>
+    <input id="employeeCardSignatureFile" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="employeeCardSignatureHelp">
+    <small class="muted" id="employeeCardSignatureHelp">Upload an image or a photo of the employee’s signature.</small>
+    <img class="hidden" id="employeeCardSignaturePreview" alt="Employee signature preview">
+    <button class="outline hidden" id="employeeCardSignatureRemove" type="button">Remove Signature</button>
+   </div>
+   <section class="office-employee-card-vacation" aria-labelledby="employeeCardVacation">
+    <h3 id="employeeCardVacation">Vacation</h3><p class="muted">Coming later.</p>
+   </section>
+   <button class="primary-btn" id="employeeCardSave" type="submit">Save Employee Card</button>
+  </fieldset>
+ </form>
+ <p class="muted" id="officeEmployeeCardStatus" role="status"></p>
 </dialog>
  <dialog class="office-profile-dialog" id="fleetEquipmentPicker" aria-labelledby="fleetEquipmentPickerTitle">
   <div class="office-profile-heading"><h2 id="fleetEquipmentPickerTitle">Search Equipment</h2><button class="outline" id="fleetEquipmentPickerClose" type="button">Close</button></div>
@@ -2341,7 +2387,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-app.js?v=owner-op-tools-1"></script>
 <script src="./driver-notifications.js?v=1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
-<script src="./office-tools.js?v=salary-stubs-1"></script>
+<script src="./employee-card.js?v=1"></script>
+<script src="./office-tools.js?v=employee-cards-1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=salary-stubs-1"></script>
 <script src="./owner-escrow.js?v=1"></script>
@@ -2586,6 +2633,7 @@ async function signOut({remindClock=false}={}){
   fleetLoadState='loading';
   document.getElementById('fleetSetupForm').reset();
   document.getElementById('newEmployeeForm').reset();
+  document.getElementById('employeeCreatePanel').open=false;
   showEmployeeSetupStep(false);
   updateEmployeeUsername();
   document.getElementById('fleetEmployeeRows').replaceChildren();
@@ -3066,6 +3114,9 @@ function showFleetSection(section,dispatchTab='current'){
  if(section==='payroll')return companyDriverTools.openPayroll();
  if(section==='hr')return hrTaxForms.open(adminFleetId);
  if(!Object.hasOwn(fleetSectionTitles,section)&&!Object.hasOwn(fleetTools,section))return;
+ if(section==='profiles'&&(fleetSection!=='profiles'||!document.getElementById('fleetWorkspace').classList.contains('active'))){
+  document.getElementById('employeeCreatePanel').open=false;
+ }
  fleetSection=section;
  if(section==='links')resetFleetLinkForm();
  renderFleetSections();
@@ -3255,11 +3306,14 @@ function showEmployeeSetupStep(access,focus=false){
  detailsStep.classList.toggle('hidden',access);
  accessStep.disabled=!access;
  accessStep.classList.toggle('hidden',!access);
- document.getElementById('employeeSetupHeading').textContent=access?'Role and access':'Create Office employee';
+ document.getElementById('employeeSetupHeading').textContent=access?'Role and access':'Employee details';
  document.getElementById('employeeSetupBack').classList.toggle('hidden',!access);
  document.getElementById('employeeSetupSubmit').textContent=access?'Submit profile':'Next';
  officeTools.updateCreateAccess();
- if(focus)document.getElementById(access?'newEmployeeDesignation':'newEmployeeFirstName').focus();
+ if(focus&&fleetSection==='profiles'&&document.getElementById('fleetWorkspace').classList.contains('active')){
+  document.getElementById('employeeCreatePanel').open=true;
+  document.getElementById(access?'newEmployeeDesignation':'newEmployeeFirstName').focus();
+ }
 }
 async function createFleetEmployee(event){
  event.preventDefault();
@@ -3303,6 +3357,13 @@ async function createFleetEmployee(event){
   form.reset();
   showEmployeeSetupStep(false);
   updateEmployeeUsername();
+  const disclosure=document.getElementById('employeeCreatePanel');
+  if(disclosure.open){
+   disclosure.open=false;
+   if(fleetSection==='profiles'&&document.getElementById('fleetWorkspace').classList.contains('active')){
+    disclosure.querySelector('summary').focus({preventScroll:true});
+   }
+  }
   showToast('Employee account created for '+data.username+'.');
   await loadFleetSectionData();
  }finally{
