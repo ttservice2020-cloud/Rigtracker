@@ -379,14 +379,15 @@ const companyDriverTools = (() => {
     const user = currentUser;
     const role = accountTypeFor(user);
     if (!fleet || !['fleet','employee'].includes(role)) return;
+    const section = fleetSection;
     const request = {};
     rosterRequest = request;
-    const current = () => rosterRequest === request && user === currentUser &&
+    const current = () => rosterRequest === request && user === currentUser && fleetSection === section &&
       byId('fleetWorkspace').classList.contains('active') && !byId('dispatch-panel-drivers').classList.contains('hidden');
     try {
       const profile = await profileRequest('overview', fleet, { roster_driver: driver.id });
       if (!current()) return;
-      return openAdmin(profile,'dispatch',profile,fleet);
+      return openAdmin(profile,section === 'drivers' ? 'drivers' : 'dispatch',profile,fleet);
     } catch (error) {
       if (current()) showToast(error.message || 'Could not open the driver profile.');
     } finally { if (rosterRequest === request) rosterRequest = null; }
@@ -603,7 +604,8 @@ const companyDriverTools = (() => {
   byId('companyDriverAdminPaySettings').addEventListener('click', async () => {
     const selection = view;
     if (!selection?.dispatchDriverId) return;
-    await showFleetSection('dispatch', 'drivers');
+    if (selection.source === 'drivers') await showFleetSection('drivers');
+    else await showFleetSection('dispatch', 'drivers');
     if (sameAdmin(selection) && !fleetDispatchApp.openPayProfile(selection.dispatchDriverId)) {
       showToast('Could not open the driver pay settings.');
     }
@@ -1813,6 +1815,7 @@ const companyDriverTools = (() => {
 
   function backAdmin() {
     if (view?.source === 'payroll') return openPayroll(byId('companyPayrollTitle').textContent);
+    if (view?.source === 'drivers') return showFleetSection('drivers');
     if (view?.source === 'dispatch') return view.owner ? showFleetSection('dispatch', 'drivers') : showOfficeDispatch('drivers');
     if (view?.source === 'equipment') return view.owner ? showFleetSection('dispatch', 'equipment') : showOfficeDispatch('equipment');
     return view?.owner ? showFleetSection('links') : showPage('fleetWorkspace');
@@ -1872,5 +1875,6 @@ const companyDriverTools = (() => {
   },24000);
   scheduleSettlementHour();
   document.addEventListener('visibilitychange', refreshSettlementHour);
-  return { openDocuments, mountIssuedTaxFiles, openSettlements, openClock, openAdmin, openRoster, openPayroll, backPayroll, backAdmin, loadFormer, refresh, clockStatus, updateClock, reset };
+  return { openDocuments, mountIssuedTaxFiles, openSettlements, openClock, openAdmin, openRoster, openPayroll, backPayroll, backAdmin, loadFormer, refresh, clockStatus, updateClock, reset,
+    openedFromDriverProfiles: () => view?.source === 'drivers' };
 })();

@@ -242,6 +242,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-dashboard-content{min-width:0}
 .fleet-dashboard-content .page-head{margin-top:0}
 .fleet-dashboard-content .page-head h1{margin-top:0}
+#fleetDispatch.driver-profiles-view .dispatch-workspace{grid-template-columns:minmax(0,1fr)}
+#fleetDispatch.driver-profiles-view .dispatch-rail,
+#fleetDispatch.driver-profiles-view .dispatch-center>:not(#dispatch-panel-drivers,#dispatchReadError){display:none}
 .fleet-dashboard-overview{position:relative;z-index:22;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;max-width:1180px;margin:0 auto 8px}
 .fleet-dashboard-overview h1{margin:0}
 .fleet-dashboard-overview .card{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:12px 14px}
@@ -492,7 +495,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
      <button type="button" data-fleet-page="companyMessagesPage" id="companyFleetMessagesButton" onclick="showFleetSection('messages')">Driver Messages</button>
     </div>
    </details>
-   <button type="button" data-fleet-section="dispatch" data-fleet-tab="drivers" onclick="showFleetSection('dispatch','drivers')">Driver Profiles</button>
+   <button type="button" data-fleet-section="drivers" onclick="showFleetSection('drivers')">Driver Profiles</button>
    <button type="button" data-fleet-section="dispatch" data-fleet-tab="equipment" onclick="showFleetSection('dispatch','equipment')">Equipment</button>
    <button type="button" data-fleet-page="companyPayrollPage officePayrollPage" id="companyFleetPayrollButton" onclick="showFleetSection('payroll')"><span class="payroll-label">Payroll</span></button>
    <details class="fleet-admin-menu" id="fleetProcessingMenu">
@@ -761,7 +764,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
       <button class="back hidden" id="fleetToolBack" type="button" onclick="accountTypeFor(currentUser)==='employee'?officeTools.openDashboard():showFleetSection('dashboard')">← Back to Dashboard</button>
       <h1 id="fleetPageTitle">Fleet Admin Dashboard</h1>
      </div>
-     <div class="fleet-page-actions">
+     <div class="fleet-page-actions" id="fleetPageActions">
       <div class="message-notice-anchor">
        <button type="button" class="company-message-notice hidden" id="companyMessageNotice"></button>
        <button type="button" class="outline hidden" id="companyDispatchMessagesButton" onclick="companyMessaging.open('fleet')">Driver Message Board</button>
@@ -797,7 +800,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
          <button id="dispatch-tab-activity" type="button" role="tab" aria-selected="false" aria-controls="dispatch-panel-activity" data-dispatch-tab="activity" tabindex="-1">Driver Activity</button>
        </div>
        <div class="hidden panel" id="dispatchReadError">
-        <p role="status">Could not load Dispatch records.</p>
+        <p id="dispatchReadErrorMessage" role="status">Could not load Dispatch records.</p>
         <button class="outline" type="button" id="dispatchReload">Try again</button>
        </div>
        <div class="field hidden" id="dispatchLoadDriverFilterField"><label for="dispatchLoadDriverFilter">Assigned driver</label><select id="dispatchLoadDriverFilter"><option value="">All drivers</option></select></div>
@@ -2415,7 +2418,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-route-miles.js?v=1"></script>
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
-<script src="./dispatch.js?v=saved-load-tabs-1"></script>
+<script src="./dispatch.js?v=driver-profiles-1"></script>
 <script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
@@ -2440,7 +2443,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=1"></script>
 <script src="./payroll-tax-preview.js?v=salary-stubs-1"></script>
-<script src="./company-driver-tools.js?v=fleet-payroll-1"></script>
+<script src="./company-driver-tools.js?v=driver-profiles-1"></script>
 <script src="./company-messages.js?v=realtime-1"></script>
 <script src="./driver-document-scan.js?v=1"></script>
 <script src="./driver-paperwork.js?v=document-scan-1"></script>
@@ -3072,7 +3075,7 @@ async function loadUserData(){
  document.getElementById('timeZone').value=preferredZone;renderDeductionInputs();document.getElementById('settleDate').value=todayForZone(preferredZone);document.getElementById('stayDate').value=todayForZone(preferredZone);
  renderDashboard();renderSpreadsheet();renderTax();await renderPerDiem();
 }
-const fleetSectionTitles={dashboard:'Fleet Admin Dashboard',dispatch:'Dispatch',settings:'Fleet Settings',profiles:'Employee Profiles',links:'Linked Profiles'};
+const fleetSectionTitles={dashboard:'Fleet Admin Dashboard',dispatch:'Dispatch',drivers:'Driver Profiles',settings:'Fleet Settings',profiles:'Employee Profiles',links:'Linked Profiles'};
 const fleetAdminTop=document.getElementById('fleetAdminTop');
 const fleetAdminNav=document.getElementById('fleetAdminNav');
 const fleetAdminNavRow=document.getElementById('fleetAdminNavRow');
@@ -3104,13 +3107,15 @@ function syncFleetAdminNav(page=document.querySelector('.page.active')?.id){
   if(companyRecordsDialog.open)companyRecordsDialog.close();
   return;
  }
- const dispatchTab=document.querySelector('#dispatchTabs [aria-selected="true"]')?.dataset.dispatchTab;
- const tab=['equipment','drivers'].includes(dispatchTab)?dispatchTab:undefined;
+ const equipmentSelected=document.getElementById('dispatch-tab-equipment').getAttribute('aria-selected')==='true';
+ const tab=equipmentSelected?'equipment':undefined;
  for(const button of fleetAdminNav.querySelectorAll('button')){
   const active=button===companyRecordsOpen
    ? page==='companySafetyPage'||(page==='fleetWorkspace'&&['links','policies','activity'].includes(fleetSection))
    : page==='fleetWorkspace'
    ? button.dataset.fleetSection===fleetSection&&(fleetSection!=='dispatch'||button.dataset.fleetTab===tab)
+   : button.dataset.fleetSection==='drivers'&&page==='companyDriverAdminPage'
+   ? companyDriverTools.openedFromDriverProfiles()
    : button.dataset.fleetPage?.split(' ').includes(page);
   if(active)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
@@ -3150,14 +3155,16 @@ function renderFleetSections(){
  const ownerFleet=ownerOpTools.managesFleet(adminFleetId);
  const dashboard=fleetSection==='dashboard';
  const dispatch=fleetSection==='dispatch';
+ const drivers=fleetSection==='drivers';
  const tool=Object.hasOwn(fleetTools,fleetSection)?fleetTools[fleetSection]:null;
- const operation=dispatch||fleetSection==='links'||Boolean(tool);
+ const operation=dispatch||drivers||fleetSection==='links'||Boolean(tool);
  const ready=fleetLoadState==='ready';
  const hasFleet=Boolean(adminFleetId);
  const officeLink=office&&fleetSection==='links'&&officeTools.canLinkProfiles();
  const visible={
   fleetPageTitle:!dashboard,
-  fleetDispatch:dispatch,
+  fleetPageActions:!drivers,
+  fleetDispatch:dispatch||drivers,
   fleetToolPanel:Boolean(tool),
   fleetToolBack:operation||(!dashboard&&!office&&!ownerFleet),
   companyDispatchMessagesButton:dispatch,
@@ -3177,6 +3184,11 @@ function renderFleetSections(){
  for(const [id,show] of Object.entries(visible)){
   document.getElementById(id).classList.toggle('hidden',!show);
  }
+ document.getElementById('fleetDispatch').classList.toggle('driver-profiles-view',drivers);
+ const driverPanel=document.getElementById('dispatch-panel-drivers');
+ driverPanel.setAttribute('role',drivers?'region':'tabpanel');
+ driverPanel.setAttribute('aria-labelledby',drivers?'fleetPageTitle':'dispatch-tab-drivers');
+ document.getElementById('dispatchReadErrorMessage').textContent=drivers?'Could not load driver profiles.':'Could not load Dispatch records.';
  document.getElementById('fleetPageTitle').textContent=officeLink?'Link Profiles':(tool?.title??fleetSectionTitles[fleetSection]);
  for(const panel of document.querySelectorAll('[data-admin-link-tool]'))panel.classList.toggle('hidden',office);
  if(tool){
@@ -3236,6 +3248,7 @@ async function showOfficeDispatch(tab){
  return fleetDispatchApp.open(supabaseClient,fleet,'ready',tab,officeTools.dispatchAccess());
 }
 function loadFleetSectionData(dispatchTab){
+ if(fleetSection==='drivers')return fleetDispatchApp.open(supabaseClient,adminFleetId,fleetLoadState,'drivers');
  if(fleetSection==='dispatch')return fleetDispatchApp.open(supabaseClient,adminFleetId,fleetLoadState,dispatchTab,ownerOpTools.dispatchAccess(adminFleetId));
  if(fleetLoadState!=='ready'||!adminFleetId)return;
  if(fleetSection==='dashboard')return Promise.all([loadFleetEmployeeCount(),loadFleetOnlineCount()]);
@@ -3247,7 +3260,7 @@ async function loadFleetAdmin(useSignupId=false){
  if(!owner||accountTypeFor(owner)!=='fleet')return;
  fleetLoadState='loading';
  renderFleetSections();
- if(fleetSection==='dispatch')loadFleetSectionData();
+ if(fleetSection==='dispatch'||fleetSection==='drivers')loadFleetSectionData();
  const {data,error}=await supabaseClient.from('fleets').select('id').eq('admin_user_id',owner.id).maybeSingle();
  if(currentUser!==owner)return;
  if(error){

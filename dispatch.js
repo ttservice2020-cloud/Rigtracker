@@ -480,6 +480,7 @@ const fleetDispatchApp = (() => {
     if (view === 'list' && tab === 'processing') void fleetBolPayments.openInDispatch(state.fleetId);
     else if (typeof fleetBolPayments !== 'undefined') fleetBolPayments.pageChanged();
     if (view === 'list' && (tab === 'current' || tab === 'day')) paintLoads();
+    if (view === 'list' && tab === 'drivers') paintDrivers();
     if (view === 'list' && tab === 'saved') void readSavedLoads(state);
     if (tab === 'equipment' && view === 'list') {
       const { fleetId, drivers, access } = state;
@@ -564,7 +565,8 @@ const fleetDispatchApp = (() => {
     const watch = byId('dispatchSelectWatched');
     watch.setAttribute('aria-pressed','false');
     watch.textContent = 'Select watched loads';
-    selectTab('current');
+    if (fleetSection === 'drivers') void showFleetSection('dispatch');
+    else selectTab('current');
     loadDriverFilter.focus();
   }
 
@@ -1117,6 +1119,7 @@ const fleetDispatchApp = (() => {
 
   function paintDrivers() {
     const fleetAdmin = accountTypeFor(currentUser) === 'fleet' || ownerOpTools.managesFleet(state.fleetId);
+    const directory = fleetSection === 'drivers';
     toggle('dispatchCreateCompanyDriver', fleetAdmin);
     const search = byId('dispatchDriverSearch').value.trim().toLowerCase();
     const filter = byId('dispatchDriverFilter').value;
@@ -1139,7 +1142,7 @@ const fleetDispatchApp = (() => {
       const label = active ? 'On a load · ' + active.join(', ') : availability === 'available' ? 'Available' : 'Off duty';
       const profile = button(driver.name, () => companyDriverTools.openRoster(driver, state.fleetId));
       profile.className = 'link-btn company-driver-profile-link';
-      if (state.access.dispatch) {
+      if (state.access.dispatch && !directory) {
         const loads = button(driver.name, () => showDriverLoads(driver));
         loads.className = profile.className;
         loads.setAttribute('aria-label','View loads for ' + driver.name);
@@ -1155,7 +1158,9 @@ const fleetDispatchApp = (() => {
         info.append(element('p', [type, payLabels[driver.pay_method]].filter(Boolean).join(' · ')));
       }
       const actions = element('div', '', 'dispatch-actions');
-      if (state.access.dispatch) actions.append(profile);
+      if (state.access.dispatch) {
+        actions.append(directory ? button('View Loads', () => showDriverLoads(driver)) : profile);
+      }
       if (state.access.paySettings && byId('dispatchPayProfileForm')) actions.append(button('Edit Pay Profile', () => editPayProfile(driver)));
       row.append(info, actions);
       if (!active && state.access.drivers) {
@@ -2865,7 +2870,8 @@ const fleetDispatchApp = (() => {
     if (!ready) {
       if (stage === 'ready' && state) reset();
       const missing = stage === 'ready' && !fleetId;
-      byId('dispatchGateMessage').textContent = missing ? 'Set your Fleet ID to start using Dispatch.'
+      byId('dispatchGateMessage').textContent = missing
+        ? (fleetSection === 'drivers' ? 'Set your Fleet ID to view driver profiles.' : 'Set your Fleet ID to start using Dispatch.')
         : stage === 'error' ? 'Could not load your fleet.' : 'Loading your fleet…';
       toggle('dispatchGateSettings', missing);
       toggle('dispatchGateRetry', stage === 'error');
