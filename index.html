@@ -455,7 +455,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .driver-load-stops li[aria-current="step"]{border-color:#4c8dff;background:#13294a}
 #companySignupFields{border:0;padding:0;margin:0;min-inline-size:0}
 </style>
-<link rel="stylesheet" href="./dispatch.css?v=load-history-1">
+<link rel="stylesheet" href="./dispatch.css?v=history-filters-1">
 <link rel="stylesheet" href="./annual-dot-inspections.css?v=work-orders-1">
 <link rel="stylesheet" href="./driver-app.css?v=hazmat-1">
 <link rel="stylesheet" href="./office-tools.css?v=withholding-forms-1">
@@ -973,9 +973,19 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
         </section>
        </section>
        <section id="dispatch-panel-day" class="dispatch-panel hidden" role="tabpanel" aria-labelledby="dispatch-tab-day" tabindex="0">
-        <div class="field dispatch-day-picker"><label for="dispatchDayDate">Date</label><input id="dispatchDayDate" type="date" required></div>
+        <div class="dispatch-board-controls">
+         <div class="field dispatch-day-picker"><label for="dispatchDayFilter">Show loads</label><select id="dispatchDayFilter">
+          <option value="recent">Past 14 Days</option>
+          <option value="issues">Loads With Issues</option>
+          <option value="route">By Route</option>
+         </select></div>
+         <div class="field dispatch-day-picker" id="dispatchDayDateField"><label for="dispatchDayDate">Date (optional)</label><input id="dispatchDayDate" type="date"></div>
+         <button class="outline hidden" id="dispatchDayClearDate" type="button">Clear date</button>
+         <div class="field dispatch-day-picker hidden" id="dispatchDayRouteField"><label for="dispatchDayRoute">Route</label><select id="dispatchDayRoute"><option value="">Select a route</option></select></div>
+        </div>
         <p id="dispatchDayEmpty" class="muted" role="status"></p>
         <div id="dispatchDayList" class="dispatch-load-list"></div>
+        <button class="outline hidden" id="dispatchDayMore" type="button">Load More</button>
        </section>
        <section id="dispatch-panel-create" class="dispatch-panel hidden" role="tabpanel" aria-labelledby="dispatch-tab-create" tabindex="0">
         <form id="dispatchLoadForm">
@@ -1165,10 +1175,19 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
         <div id="dispatchSavedLoadList" class="dispatch-load-list"></div>
        </section>
        <section id="dispatch-panel-history" class="dispatch-panel hidden" role="tabpanel" aria-labelledby="dispatch-tab-history" tabindex="0">
+        <div class="dispatch-board-controls">
+         <div class="field"><label for="dispatchHistoryFilter">Filter by</label><select id="dispatchHistoryFilter">
+          <option value="driver">Driver</option>
+          <option value="saved">Saved Load Tab</option>
+          <option value="route">Route Number</option>
+         </select></div>
+         <div class="field"><label id="dispatchHistoryFilterValueLabel" for="dispatchHistoryFilterValue">Driver</label>
+          <select id="dispatchHistoryFilterValue"><option value="">All drivers</option></select></div>
+        </div>
         <p id="dispatchHistoryEmpty" class="muted" role="status"></p>
         <div id="dispatchHistoryTable" class="dispatch-history-scroll hidden">
-         <table class="dispatch-history-table" aria-label="Completed loads">
-          <thead><tr><th scope="col">Date</th><th scope="col">PRO</th><th scope="col">BOL</th><th scope="col">Shipper</th><th scope="col">Receiver</th><th scope="col">Load info</th></tr></thead>
+         <table class="dispatch-history-table dispatch-completed-table" aria-label="Completed loads">
+          <thead><tr><th scope="col">Date</th><th scope="col">PRO</th><th scope="col">Route Number</th><th scope="col">BOL</th><th scope="col">Shipper</th><th scope="col">Receiver</th><th scope="col">Load info</th></tr></thead>
           <tbody id="dispatchHistoryList"></tbody>
          </table>
         </div>
@@ -2437,12 +2456,12 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <div id="modal"><div class="modal-card"><h2 id="modalTitle"></h2><div id="modalBody"></div><button class="primary-btn" onclick="closeModal()">Close</button></div></div>
 
 <script src="./load-history-grid.js?v=1"></script>
-<script src="./dispatch-progress.js?v=hazmat-1"></script>
+<script src="./dispatch-progress.js?v=load-period-filter-1"></script>
 <script src="./dispatch-rate-confirmation.js?v=load-processing-1"></script>
 <script src="./dispatch-route-miles.js?v=1"></script>
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
-<script src="./dispatch.js?v=driver-profiles-1"></script>
+<script src="./dispatch.js?v=history-filters-1"></script>
 <script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>

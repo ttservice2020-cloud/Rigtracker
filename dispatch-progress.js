@@ -130,15 +130,15 @@ const dispatchProgress = (() => {
       column: issues.length ? 'issues' : pending.length || final || next?.progress.arrivalAt || atRelay ? 'working' : 'transit' };
   }
 
-  function dayWindow(day, zone) {
-    const start = instantFor(day, '00:00', zone);
-    const nextDay = new Date(Date.parse(day + 'T00:00Z') + 1440 * minute);
-    return { start, end: instantFor(nextDay.toISOString().slice(0, 10), '00:00', zone) };
+  function historyWindow(firstDay, lastDay, zone) {
+    const start = instantFor(firstDay, '00:00', zone);
+    const nextDay = new Date(Date.parse(lastDay + 'T00:00Z') + 1440 * minute);
+    return { firstDay, lastDay, start, end: instantFor(nextDay.toISOString().slice(0, 10), '00:00', zone) };
   }
 
-  function daySummary(load, day, { start, end }, now = Date.now()) {
-    const within = value => value >= start && value < end;
-    const overlaps = event => event.start < end && event.end >= start;
+  function historySummary(load, period, now = Date.now()) {
+    const within = value => Number.isFinite(value) && (!period || (value >= period.start && value < period.end));
+    const overlaps = event => Number.isFinite(event.start) && (!period || (event.start < period.end && event.end >= period.start));
     const stops = stopsFor(load);
     const completed = load.status === 'completed';
     const through = completed ? Date.parse(load.progress?.completedAt || load.updated_at) : now;
@@ -160,8 +160,10 @@ const dispatchProgress = (() => {
     }
     const priority = { breakdown: 0, traffic: 1, hold: 2, late: 3 };
     issues.sort((a, b) => priority[a.kind] - priority[b.kind] || a.start - b.start);
-    const worked = stops.some(stop => stop.date === day || within(Date.parse(stop.progress.arrivalAt)) ||
-      within(Date.parse(stop.progress.completedAt))) || [load.assigned_at, load.progress?.completedAt,
+    if (!period) return { issues };
+    const worked = (completed && within(through)) || stops.some(stop => (stop.date >= period.firstDay && stop.date <= period.lastDay) ||
+      within(Date.parse(stop.progress.arrivalAt)) || within(Date.parse(stop.progress.completedAt))) ||
+      [load.assigned_at,
       load.progress?.relay?.droppedAt, load.progress?.relay?.departedAt, load.progress?.yardPickedUpAt]
       .some(time => within(Date.parse(time)));
     return worked || issues.length ? { issues } : null;
@@ -830,5 +832,5 @@ const dispatchProgress = (() => {
     return { show, close, paint, id: () => activeId, reset: () => { request = null; byId('dispatchLumperDialog').close(); close(); } };
   }
 
-  return { bind, summarize, stopsFor, boardState, dayWindow, daySummary, facilityDeadline, reportedFreight, appointment, clockText, time, recordedTime, localDateTime, relayDriverId };
+  return { bind, summarize, stopsFor, boardState, historyWindow, historySummary, facilityDeadline, reportedFreight, appointment, clockText, time, recordedTime, localDateTime, relayDriverId };
 })();

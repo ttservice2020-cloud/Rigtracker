@@ -59,6 +59,8 @@ const fleetDispatchApp = (() => {
   let stopInfoSession;
   let stopId = 0;
   let selectedTab = 'current';
+  const dayPageSize = 50;
+  let dayLimit = dayPageSize;
   let progressView;
   let lease;
   let routeRequest;
@@ -474,12 +476,16 @@ const fleetDispatchApp = (() => {
     }
     syncFleetAdminNav();
     toggle('dispatch-panel-create', showEditor);
-    toggle('dispatchLoadDriverFilterField',view === 'list' && ['current','history'].includes(tab));
+    toggle('dispatchLoadDriverFilterField', view === 'list' && tab === 'current');
     byId('dispatch-panel-create').setAttribute('aria-labelledby', 'dispatch-tab-' + (showEditor ? tab : 'create'));
     byId('dispatchWorkspace').dataset.board = String(tab === 'current' && view === 'list');
     if (view === 'list' && tab === 'processing') void fleetBolPayments.openInDispatch(state.fleetId);
     else if (typeof fleetBolPayments !== 'undefined') fleetBolPayments.pageChanged();
     if (view === 'list' && (tab === 'current' || tab === 'day')) paintLoads();
+    if (view === 'list' && tab === 'history') {
+      paintHistory();
+      if (byId('dispatchHistoryFilter').value === 'saved') void readSavedLoads(state);
+    }
     if (view === 'list' && tab === 'drivers') paintDrivers();
     if (view === 'list' && tab === 'saved') void readSavedLoads(state);
     if (tab === 'equipment' && view === 'list') {
@@ -789,8 +795,7 @@ const fleetDispatchApp = (() => {
     if (previous) announceDriverUpdates(holds.filter(hold => !previous.has(hold.key)).map(hold => ({ ...hold, time:hold.start })));
   }
 
-  function paintDay() {
-    if (!state?.access.dispatch || byId('dispatch-panel-day').classList.contains('hidden')) return;
+  function selectedDayWindow() {
     const date = byId('dispatchDayDate');
     const zone = preferredZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const today = todayForZone(zone);
@@ -798,15 +803,52 @@ const fleetDispatchApp = (() => {
     earliest.setUTCDate(earliest.getUTCDate() - 13);
     date.min = earliest.toISOString().slice(0, 10);
     date.max = today;
-    if (!date.value || date.value < date.min || date.value > date.max) date.value = today;
-    const period = dispatchProgress.dayWindow(date.value, zone);
-    const rows = state.loads.filter(load => ['current', 'completed'].includes(load.status))
-      .map(load => ({ load, day: dispatchProgress.daySummary(load, date.value, period) })).filter(row => row.day);
-    rows.sort((a, b) => Number(Boolean(b.day.issues.length)) - Number(Boolean(a.day.issues.length)));
-    byId('dispatchDayList').replaceChildren(...rows.map(({ load, day }) => {
+    if (date.value && (date.value < date.min || date.value > date.max)) date.value = '';
+    return dispatchProgress.historyWindow(date.value || date.min, date.value || date.max, zone);
+  }
+
+  function dispatchHistoryRoute(load) {
+    return String(getRouteNumber(load)).trim();
+  }
+
+  function dispatchFilterChoices(values) {
+    return [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  function paintDayRoutes(loads) {
+    const select = byId('dispatchDayRoute');
+    const selected = select.value;
+    const routes = dispatchFilterChoices(loads.map(dispatchHistoryRoute));
+    if (routes.length + 1 !== select.options.length ||
+      routes.some((routeNumber, index) => select.options[index + 1].value !== routeNumber)) {
+      select.replaceChildren(new Option('Select a route', ''), ...routes.map(routeNumber => new Option(routeNumber, routeNumber)));
+      select.value = routes.includes(selected) ? selected : '';
+    }
+    select.disabled = routes.length === 0;
+    return select.value;
+  }
+
+  function paintDay() {
+    if (!state?.access.dispatch || byId('dispatch-panel-day').classList.contains('hidden')) return;
+    const filter = byId('dispatchDayFilter').value;
+    toggle('dispatchDayDateField', filter === 'recent');
+    toggle('dispatchDayRouteField', filter === 'route');
+    const loads = state.loads.filter(load => ['current', 'completed'].includes(load.status));
+    const routeNumber = filter === 'route' ? paintDayRoutes(loads) : '';
+    const candidates = filter === 'route' ? loads.filter(load => routeNumber && dispatchHistoryRoute(load) === routeNumber) : loads;
+    const period = filter === 'recent' ? selectedDayWindow() : null;
+    const chosenDate = byId('dispatchDayDate').value;
+    toggle('dispatchDayClearDate', filter === 'recent' && Boolean(chosenDate));
+    const now = Date.now();
+    const rows = candidates.map(load => ({ load, day: dispatchProgress.historySummary(load, period, now) }))
+      .filter(({ day }) => day && (filter !== 'issues' || day.issues.length));
+    if (filter === 'recent') rows.sort((a, b) => Number(Boolean(b.day.issues.length)) - Number(Boolean(a.day.issues.length)));
+    byId('dispatchDayList').replaceChildren(...rows.slice(0, dayLimit).map(({ load, day }) => {
       const row = element('article', '', 'dispatch-load-row dispatch-day-row');
       const info = element('div');
-      info.append(element('strong', proLabel(load.pro_number)), element('p', [loadDrivers(load), route(load)].filter(Boolean).join(' · ')));
+      const number = dispatchHistoryRoute(load);
+      info.append(element('strong', proLabel(load.pro_number)), element('p',
+        [number && 'Route ' + number, loadDrivers(load), route(load)].filter(Boolean).join(' · ')));
       const flags = element('div', '', 'dispatch-day-flags');
       if (day.issues.length) {
         row.dataset.issue = day.issues[0].kind;
@@ -820,7 +862,13 @@ const fleetDispatchApp = (() => {
       row.append(info, button('View', () => viewLoad(load, 'day')));
       return row;
     }));
-    byId('dispatchDayEmpty').textContent = rows.length ? '' : state.loaded ? 'No loads recorded for this day.' : 'Loading loads…';
+    toggle('dispatchDayMore', rows.length > dayLimit);
+    const empty = {
+      recent: chosenDate ? 'No loads recorded for this day.' : 'No loads recorded in the past 14 days.',
+      issues: 'No loads with recorded issues.',
+      route: routeNumber ? 'No loads found for this route.' : byId('dispatchDayRoute').disabled ? 'No loads have a route number.' : 'Select a route to see its loads.'
+    };
+    byId('dispatchDayEmpty').textContent = rows.length ? '' : state.loaded ? empty[filter] : 'Loading loads…';
   }
 
   function loadRow(load, actionLabel, action) {
@@ -865,6 +913,7 @@ const fleetDispatchApp = (() => {
     if (!scope?.access.dispatch) return;
     const request = {};
     scope.savedLoadsRequest = request;
+    scope.savedLoadsError = false;
     const status = byId('dispatchSavedLoadStatus');
     const list = byId('dispatchSavedLoadList');
     if (!list.childElementCount) status.textContent = 'Loading saved loads…';
@@ -878,7 +927,12 @@ const fleetDispatchApp = (() => {
       scope.savedLoadGroups = groups;
       paintSavedLoads(scope);
     } catch {
-      if (state === scope && scope.savedLoadsRequest === request) status.textContent = 'Could not load saved loads. Select Saved Loads to retry.';
+      if (state === scope && scope.savedLoadsRequest === request) {
+        scope.savedLoadsError = true;
+        status.textContent = 'Could not load saved loads. Select Saved Loads to retry.';
+      }
+    } finally {
+      if (state === scope && scope.savedLoadsRequest === request && byId('dispatchHistoryFilter').value === 'saved') paintHistory();
     }
   }
 
@@ -1029,6 +1083,83 @@ const fleetDispatchApp = (() => {
     }
   }
 
+  function savedHistoryTabs(history) {
+    const names = new Map((state.savedLoadGroups || []).map(tab => [tab.id, tab.name]));
+    const originals = new Map((state.savedLoads || []).map(saved => [saved.source_load_id, saved]));
+    const byLoad = new Map();
+    for (const load of history) {
+      const original = originals.get(load.id);
+      const source = load.details.savedLoadSource;
+      if (original) byLoad.set(load.id, names.get(original.saved_tab_id) || 'Unsorted');
+      else if (typeof source?.tabName === 'string' && source.tabName.trim()) {
+        byLoad.set(load.id, names.get(source.tabId) || source.tabName.trim());
+      }
+    }
+    return { byLoad, choices: dispatchFilterChoices([...names.values(), ...byLoad.values()]) };
+  }
+
+  function paintHistory() {
+    if (!state?.access.dispatch || byId('dispatch-panel-history').classList.contains('hidden')) return;
+    const completedAt = load => load.progress?.completedAt || load.updated_at;
+    const completed = state.loads.filter(load => load.status === 'completed');
+    const mode = byId('dispatchHistoryFilter').value;
+    const picker = byId('dispatchHistoryFilterValue');
+    const preferences = state.historyFilters ??= {};
+    let choices;
+    let matches;
+    if (mode === 'saved') {
+      const tabs = savedHistoryTabs(completed);
+      choices = [['', 'All completed loads'], ...tabs.choices.map(name => [name, name])];
+      matches = (load, value) => tabs.byLoad.get(load.id) === value;
+    } else if (mode === 'route') {
+      const routes = dispatchFilterChoices(completed.map(dispatchHistoryRoute));
+      choices = [['', 'All completed loads'], ...routes.map(number => [number, number])];
+      matches = (load, value) => dispatchHistoryRoute(load) === value;
+    } else {
+      choices = [...loadDriverFilter.options].map(option => [option.value, option.text]);
+      matches = (load, value) => assignmentDriverIds(load).includes(value);
+    }
+    byId('dispatchHistoryFilterValueLabel').textContent = { driver: 'Driver', saved: 'Saved Load Tab', route: 'Route Number' }[mode];
+    if (choices.length !== picker.options.length || choices.some(([value, label], index) =>
+      picker.options[index].value !== value || picker.options[index].text !== label)) {
+      picker.replaceChildren(...choices.map(([value, label]) => new Option(label, value)));
+    }
+    const preferred = mode === 'driver' ? state.loadDriver : preferences[mode];
+    picker.value = choices.some(([value]) => value === preferred) ? preferred : '';
+    const selected = picker.value;
+    picker.disabled = choices.length === 1;
+    const history = (selected ? completed.filter(load => matches(load, selected)) : completed)
+      .sort((a, b) => Date.parse(completedAt(b)) - Date.parse(completedAt(a)));
+    const message = mode === 'saved' && state.savedLoadsError
+      ? 'Could not load Saved Loads tabs. Switch back to Saved Load Tab to retry.'
+      : mode === 'saved' && !state.savedLoadGroups ? 'Loading Saved Loads tabs…'
+      : history.length || !state.loaded ? '' : selected ? 'No completed loads match this filter.' : 'No completed loads.';
+    byId('dispatchHistoryEmpty').textContent = message;
+    toggle('dispatchHistoryTable', history.length > 0);
+    byId('dispatchHistoryList').replaceChildren(...history.map(load => {
+      const row = element('tr');
+      const date = element('td');
+      const instant = Date.parse(completedAt(load));
+      const time = element('time', Number.isFinite(instant) ? historyDate.format(instant) : '—');
+      if (Number.isFinite(instant)) time.dateTime = new Date(instant).toISOString();
+      date.append(time);
+      const pro = proLabel(load.pro_number);
+      const stopNames = stops => (stops || []).map(stop => stop.company).filter(Boolean).join(' / ');
+      const bols = loadBols(load);
+      const cells = [dispatchHistoryRoute(load), bols, stopNames(load.details.pickups), stopNames(load.details.receivers)].map(value => {
+        const cell = element('td', value || '—');
+        if (value) cell.title = value;
+        return cell;
+      });
+      const action = element('td');
+      const view = button('View', () => viewLoad(load, 'history'));
+      view.setAttribute('aria-label', 'View ' + pro);
+      action.append(view);
+      row.append(date, element('td', pro), ...cells, action);
+      return row;
+    }));
+  }
+
   function paintLoads() {
     const open = getLoad(progressView?.id());
     toggle('dispatchDetailRateConfirmation', Boolean(open?.details.rateConfirmation?.path));
@@ -1048,9 +1179,6 @@ const fleetDispatchApp = (() => {
     const compareAlerts = (a, b) => urgency(b) - urgency(a);
     const matching = current.filter(load => matchesLoad(load, search));
     const drafts = state.loads.filter(load => load.status === 'draft' && !load.return_of && assigned(load) && matchesLoad(load, search));
-    const completedAt = load => load.progress?.completedAt || load.updated_at;
-    const history = state.loads.filter(load => load.status === 'completed' && assigned(load))
-      .sort((a, b) => Date.parse(completedAt(b)) - Date.parse(completedAt(a)));
 
     const queueLabel = onlyWatched ? 'watched' : 'active';
     byId('dispatchRailStatus').textContent = state.loaded
@@ -1091,30 +1219,7 @@ const fleetDispatchApp = (() => {
     if (progressEnabled) checkWatchedHolds();
     toggle('dispatchDraftSection', drafts.length > 0);
     byId('dispatchDraftList').replaceChildren(...drafts.map(load => loadRow(load, 'Open Draft', () => openLoad(load))));
-    byId('dispatchHistoryEmpty').textContent = history.length || !state.loaded ? '' : 'No completed loads' + (driver ? ' for ' + driver.name : '') + '.';
-    toggle('dispatchHistoryTable', history.length > 0);
-    byId('dispatchHistoryList').replaceChildren(...history.map(load => {
-      const row = element('tr');
-      const date = element('td');
-      const instant = Date.parse(completedAt(load));
-      const time = element('time', Number.isFinite(instant) ? historyDate.format(instant) : '—');
-      if (Number.isFinite(instant)) time.dateTime = new Date(instant).toISOString();
-      date.append(time);
-      const pro = proLabel(load.pro_number);
-      const stopNames = stops => (stops || []).map(stop => stop.company).filter(Boolean).join(' / ');
-      const bols = loadBols(load);
-      const cells = [bols, stopNames(load.details.pickups), stopNames(load.details.receivers)].map(value => {
-        const cell = element('td', value || '—');
-        if (value) cell.title = value;
-        return cell;
-      });
-      const action = element('td');
-      const view = button('View', () => viewLoad(load));
-      view.setAttribute('aria-label', 'View ' + pro);
-      action.append(view);
-      row.append(date, element('td', pro), ...cells, action);
-      return row;
-    }));
+    paintHistory();
   }
 
   function paintDrivers() {
@@ -1697,11 +1802,16 @@ const fleetDispatchApp = (() => {
     cancelRouteEstimate();
     resetEditorZips();
     const data = row?.details ?? {};
+    const savedLoadSource = reuse === 'saved' && row?.source_load_id ? {
+      tabId: row.saved_tab_id || null,
+      tabName: state.savedLoadGroups?.find(group => group.id === row.saved_tab_id)?.name || 'Unsorted'
+    } : null;
     edit = {
       row: reuse ? null : row,
       id: reuse ? null : row?.id,
       pro: reuse ? null : row?.pro_number,
       contractId: reuse ? null : row?.contract_load_id,
+      savedLoadSource,
       truckFromDriver: data.truckFromDriver === 'yes',
       trailerFromDriver: data.trailerFromDriver === 'yes'
     };
@@ -1889,6 +1999,7 @@ const fleetDispatchApp = (() => {
     }
     const data = new FormData(form);
     const details = { ...draft.row?.details, ...Object.fromEntries(formDetails.map(key => [key, data.get(key)?.trim() ?? ''])) };
+    if (draft.savedLoadSource) details.savedLoadSource = draft.savedLoadSource;
     delete details.commodityOther;
     if (draft.routeMilesZips && details.loadedMiles) details.routeMilesZips = draft.routeMilesZips;
     else delete details.routeMilesZips;
@@ -2378,6 +2489,21 @@ const fleetDispatchApp = (() => {
     state.loadDriver = loadDriverFilter.value;
     paintLoads();
   });
+  byId('dispatchHistoryFilter').addEventListener('change', event => {
+    paintHistory();
+    if (event.currentTarget.value === 'saved') void readSavedLoads(state);
+  });
+  byId('dispatchHistoryFilterValue').addEventListener('change', event => {
+    if (!state?.access.dispatch) return;
+    const mode = byId('dispatchHistoryFilter').value;
+    if (mode === 'driver') {
+      state.loadDriver = event.currentTarget.value;
+      paintLoads();
+    } else {
+      state.historyFilters[mode] = event.currentTarget.value;
+      paintHistory();
+    }
+  });
   byId('dispatchWatchedOnly').addEventListener('change', paintLoads);
   byId('dispatchSelectWatched').addEventListener('click', event => {
     const control = event.currentTarget;
@@ -2387,7 +2513,23 @@ const fleetDispatchApp = (() => {
     if (choosing) byId('dispatchWatchedOnly').checked = false;
     paintLoads();
   });
-  byId('dispatchDayDate').addEventListener('change', paintDay);
+  for (const id of ['dispatchDayFilter', 'dispatchDayDate', 'dispatchDayRoute']) {
+    byId(id).addEventListener('change', () => {
+      dayLimit = dayPageSize;
+      paintDay();
+    });
+  }
+  byId('dispatchDayClearDate').addEventListener('click', () => {
+    const date = byId('dispatchDayDate');
+    date.value = '';
+    date.focus({ preventScroll: true });
+    dayLimit = dayPageSize;
+    paintDay();
+  });
+  byId('dispatchDayMore').addEventListener('click', () => {
+    dayLimit += dayPageSize;
+    paintDay();
+  });
   byId('dispatchDetailWatch').addEventListener('click', event => toggleWatch(getLoad(progressView?.id()), event.currentTarget));
   byId('dispatchDetailSaveLoad').addEventListener('click', () => void saveLoadForRedispatch(getLoad(progressView?.id())));
   byId('dispatchDetailRedispatch').addEventListener('click', () => {
@@ -2845,10 +2987,15 @@ const fleetDispatchApp = (() => {
     toggle('dispatchPayProfile', false);
     byId('dispatchLoadSearch').value = '';
     loadDriverFilter.replaceChildren(new Option('All drivers',''));
+    byId('dispatchHistoryFilter').value = 'driver';
+    byId('dispatchHistoryFilterValue').replaceChildren(new Option('All drivers',''));
     byId('dispatchWatchedOnly').checked = false;
     byId('dispatchSelectWatched').textContent = 'Select watched loads';
     byId('dispatchSelectWatched').setAttribute('aria-pressed', 'false');
     byId('dispatchDayDate').value = '';
+    byId('dispatchDayFilter').value = 'recent';
+    byId('dispatchDayRoute').replaceChildren(new Option('Select a route', ''));
+    dayLimit = dayPageSize;
     delete byId('dispatchWorkspace').dataset.board;
     byId('dispatchDriverSearch').value = '';
     byId('dispatchDriverFilter').value = '';
