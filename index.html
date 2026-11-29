@@ -1425,10 +1425,26 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
         <table><thead><tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Job title</th><th scope="col">Manage profiles</th><th scope="col">Profile</th></tr></thead><tbody id="fleetEmployeeRows"></tbody></table>
        </div>
       </section>
+      <details class="panel" id="pastEmployeesPanel">
+       <summary>Past Employees</summary>
+       <p id="pastEmployeesStatus" class="muted" role="status"></p>
+       <div class="dispatch-load-list" id="pastEmployeesList"></div>
+      </details>
      </div>
     </div>
    </div>
   </div>
+ </section>
+ <section id="formerEmployeePage" class="page fleet-account-page" aria-labelledby="formerEmployeeTitle">
+  <div class="page-head"><div><h1 id="formerEmployeeTitle">Former Employee Records</h1>
+   <p id="formerEmployeeLogins" class="muted"></p></div></div>
+  <nav class="company-driver-record-nav" aria-label="Former employee records">
+   <button class="outline" id="formerEmployeeMessages" type="button" aria-pressed="true">Messages</button>
+   <button class="outline" id="formerEmployeeSettlements" type="button" aria-pressed="false">Settlements</button>
+  </nav>
+  <p id="formerEmployeeStatus" class="muted" role="status"></p>
+  <div class="dispatch-load-list" id="formerEmployeeRecords"></div>
+  <button class="outline hidden" id="formerEmployeeMore" type="button">Load More</button>
  </section>
  <section id="mechanicAnnualDotPage" class="page fleet-account-page" aria-labelledby="mechanicAnnualDotTitle">
   <div class="page-head"><div><button class="back" type="button" onclick="showPage('rigTrackerProfilePage')">← Back to Profile</button>
@@ -1661,7 +1677,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div id="companyDriverClockList"></div>
   </section>
   <section id="companyDriverAdminPage" class="page fleet-account-page">
-   <div class="page-head"><div><button class="back" type="button" onclick="companyDriverTools.backAdmin()">← Back</button><h1 id="companyDriverAdminTitle">Driver Profile</h1></div><div class="dispatch-actions"><button class="outline hidden" id="companyDriverHrTaxForms" type="button">HR Tax Forms</button><button class="outline hidden" id="companyDriverEscrowButton" type="button">Escrow</button><button class="outline hidden" id="companyDriverReviewIssue" type="button">File a Review Issue</button></div></div>
+   <div class="page-head"><div><button class="back" type="button" onclick="companyDriverTools.backAdmin()">← Back</button><h1 id="companyDriverAdminTitle">Driver Profile</h1></div><div class="dispatch-actions"><button class="outline hidden" id="companyDriverManageAccess" type="button">Manage Access</button><button class="outline hidden" id="companyDriverHrTaxForms" type="button">HR Tax Forms</button><button class="outline hidden" id="companyDriverEscrowButton" type="button">Escrow</button><button class="outline hidden" id="companyDriverReviewIssue" type="button">File a Review Issue</button></div></div>
    <p id="companyDriverAdminStatus" class="muted" role="status"></p>
    <div id="companyDriverAdminContent" class="hidden">
     <section class="panel company-driver-summary hidden" id="companyDriverAdminSummary" aria-label="Driver quick reference">
@@ -2295,6 +2311,14 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  </form>
  <p class="muted" id="officeProfileStatus" role="status"></p>
 </dialog>
+<dialog class="office-profile-dialog" id="employeeAccessDialog" aria-labelledby="employeeAccessTitle">
+ <header class="office-profile-heading">
+  <div><h2 id="employeeAccessTitle">Employee Access</h2><p id="employeeAccessName" class="muted"></p></div>
+  <form method="dialog"><button class="outline" type="submit">Close</button></form>
+ </header>
+ <p id="employeeAccessStatus" class="muted" role="status"></p>
+ <div class="dispatch-actions" id="employeeAccessActions"></div>
+</dialog>
 <dialog class="office-profile-dialog" id="officeEmployeeCardDialog" aria-labelledby="officeEmployeeCardTitle">
  <div class="office-profile-heading">
   <div><h2 id="officeEmployeeCardTitle">Edit Employee Card</h2><p class="muted" id="officeEmployeeCardIdentity"></p></div>
@@ -2442,8 +2466,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=1"></script>
-<script src="./payroll-tax-preview.js?v=salary-stubs-1"></script>
-<script src="./company-driver-tools.js?v=driver-profiles-1"></script>
+<script src="./payroll-tax-preview.js?v=former-employee-1"></script>
+<script src="./company-driver-tools.js?v=employee-access-1"></script>
 <script src="./company-messages.js?v=realtime-1"></script>
 <script src="./driver-document-scan.js?v=1"></script>
 <script src="./driver-paperwork.js?v=document-scan-1"></script>
@@ -2457,7 +2481,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-notifications.js?v=1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
 <script src="./employee-card.js?v=1"></script>
-<script src="./office-tools.js?v=employee-cards-1"></script>
+<script src="./office-tools.js?v=employee-access-1"></script>
+<script src="./employee-access.js?v=1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=salary-stubs-1"></script>
 <script src="./owner-escrow.js?v=1"></script>
@@ -2610,7 +2635,7 @@ async function submitAuth(event){
    if(result.error)throw result.error;
    passwordField.value='';
    await openSignedInApp(result.data.user);
-   if(!document.getElementById('rigTrackerPasswordPage').classList.contains('active')){
+   if(currentUser===result.data.user&&!document.getElementById('rigTrackerPasswordPage').classList.contains('active')){
     await authClockReminder.offer(result.data.user,'clock_in');
    }
   }
@@ -2639,6 +2664,7 @@ async function openSignedInApp(user){
   showToast('Select '+accountLabels[accountType]+' to sign in to this account.');
   return;
  }
+ if(['employee','company'].includes(accountType)&&await employeeAccess.openIfRestricted(user))return;
  currentUser=user;
  document.getElementById('authScreen').classList.add('hidden');
  document.getElementById('appScreen').classList.remove('hidden');
@@ -2670,17 +2696,18 @@ async function openSignedInApp(user){
   else showPage('dashboardPage');
  }
 }
-async function signOut({remindClock=false}={}){
+async function signOut({remindClock=false,local=false}={}){
  if(signingOut)return;
  signingOut=true;
  try{
-  if(remindClock)await authClockReminder.offer(currentUser,'clock_out');
+  const former=employeeAccess.isViewing();
+  if(remindClock&&!former)await authClockReminder.offer(currentUser,'clock_out');
   if(accountTypeFor(currentUser)==='employee'){
    await employeePresenceWrite;
    await writeEmployeePresence(false);
   }
   await driverNotifications.signOut();
-  const result=await supabaseClient.auth.signOut();
+  const result=await supabaseClient.auth.signOut({scope:former||local?'local':'global'});
   if(result.error)throw result.error;
   stopFleetPresenceTimer();
   currentUser=null;settlements=[];stays=[];
@@ -2701,6 +2728,7 @@ async function signOut({remindClock=false}={}){
  annualDotInspections.reset();
   fleetTruckWorkOrders.reset();
   fleetProcessingSections.reset();
+  employeeAccess.reset();
   fleetLoadState='loading';
   document.getElementById('fleetSetupForm').reset();
   document.getElementById('newEmployeeForm').reset();
@@ -3527,7 +3555,8 @@ async function startApp(){
  if(result.data&&result.data.session){
   const user=result.data.session.user;
   chooseRole(accountTypeFor(user));
-  await openSignedInApp(user);
+  try{await openSignedInApp(user)}
+  catch(error){showToast(error.message||'Could not open your account. Sign in again.')}
  }else{
   const notice=sessionStorage.getItem('rigtracker_auth_notice');
   if(notice){sessionStorage.removeItem('rigtracker_auth_notice');showToast(notice);}

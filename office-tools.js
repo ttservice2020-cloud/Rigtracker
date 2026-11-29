@@ -196,7 +196,7 @@ const officeTools = (() => {
     return data;
   }
 
-  function rosterRow(row, fleet, prefix) {
+  function rosterRow(row, fleet, prefix, access) {
     const tr = document.createElement('tr');
     for (const value of [displayName(row), fleet + '-' + row.employee_id, row.office_role || '—',
       row.office_can_manage_profiles ? 'On' : 'Off']) {
@@ -221,6 +221,15 @@ const officeTools = (() => {
       control.addEventListener('click',()=>editProfile(row,fleet,prefix));
       controls.append(control);
     }
+    if (accountTypeFor(currentUser) === 'fleet') {
+      const control = document.createElement('button');
+      control.className = 'outline';
+      control.type = 'button';
+      control.textContent = access?.state === 'locked' ? 'Manage Access · Locked' : 'Manage Access';
+      control.addEventListener('click', () => employeeAccess.open(fleet,'office',row.employee_id,displayName(row),
+        () => loadRoster(prefix,fleet)));
+      controls.append(control);
+    }
     actions.append(controls);
     return tr;
   }
@@ -235,11 +244,16 @@ const officeTools = (() => {
     visible(prefix+'Table',false);
     status.textContent = 'Loading profiles…';
     try {
-      const rows = await (accountTypeFor(user) === 'fleet' || employee?.office_can_manage_profiles
-        ? rpc('list',fleet) : employeeCards.list(fleet));
+      const admin = accountTypeFor(user) === 'fleet';
+      const [rows, access] = await Promise.all([
+        admin || employee?.office_can_manage_profiles ? rpc('list',fleet) : employeeCards.list(fleet),
+        admin ? employeeAccess.list(fleet) : []
+      ]);
       if (currentUser !== user || requests.get(prefix) !== request) return;
-      if (!rows.length) { status.textContent = 'No Office profiles yet.'; return; }
-      byId(prefix+'Rows').replaceChildren(...rows.map(row=>rosterRow(row,fleet,prefix)));
+      const officeAccess = new Map(access.filter(row => row.kind === 'office').map(row => [row.reference,row]));
+      const active = rows.filter(row => officeAccess.get(row.employee_id)?.state !== 'former');
+      if (!active.length) { status.textContent = 'No active Office profiles.'; return; }
+      byId(prefix+'Rows').replaceChildren(...active.map(row=>rosterRow(row,fleet,prefix,officeAccess.get(row.employee_id))));
       visible(prefix+'Table',true);
       visible(prefix+'Status',false);
     } catch (error) {

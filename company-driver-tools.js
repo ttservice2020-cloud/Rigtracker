@@ -332,6 +332,8 @@ const companyDriverTools = (() => {
       byId('companyDriverEscrowButton').classList.toggle('hidden',
         !profile.profile_id || profile.driver_type !== 'owner_op' || !selection.dispatchDriverId || !canReadSettlements());
       const canMessage = profile.company_driver && profile.linked;
+      byId('companyDriverManageAccess').classList.toggle('hidden',
+        accountTypeFor(currentUser) !== 'fleet' || !canMessage || !selection.dispatchDriverId);
       byId('companyDriverAdminMessage').classList.toggle('hidden', !canMessage);
       byId('companyDriverAdminMessagingStatus').textContent = canMessage ? '' : 'Conversations are available for linked Company Driver accounts.';
       byId('companyDriverAdminPaySettings').classList.toggle('hidden', !selection.owner || !selection.dispatchDriverId);
@@ -600,6 +602,13 @@ const companyDriverTools = (() => {
   byId('companyDriverAdminMessage').addEventListener('click', () => {
     if (view?.linked) void companyMessaging.openDriver({ profileId: view.profile.profile_id,
       ...(view.owner ? {} : { channel: 'dispatch' }) });
+  });
+  byId('companyDriverManageAccess').addEventListener('click', () => {
+    const selection = view;
+    if (!selection?.linked || !selection.dispatchDriverId) return;
+    employeeAccess.open(selection.fleet,'driver',selection.dispatchDriverId,name(selection.profile), action => {
+      if (action === 'archive' && sameAdmin(selection)) return showFleetSection('drivers');
+    });
   });
   byId('companyDriverAdminPaySettings').addEventListener('click', async () => {
     const selection = view;
@@ -1037,7 +1046,7 @@ const companyDriverTools = (() => {
     equipmentSave.disabled = equipmentCancel.disabled = false;
     byId('companyDriverAdminTitle').textContent = source === 'payroll' ? name(profile) : 'Driver Profile';
     byId('companyDriverAdminStatus').textContent = 'Loading driver profile…';
-    for (const id of ['companyDriverAdminContent','companyDriverAdminSummary','companyDriverAdminMessage',
+    for (const id of ['companyDriverAdminContent','companyDriverAdminSummary','companyDriverAdminMessage','companyDriverManageAccess',
       'companyDriverAdminPaySettings','companyDriverHistoryMore','companyDriverBolsMore','companyDriverPayForm',
       'companyDriverAdminClockPanel','companyDriverReviewIssue']) byId(id).classList.add('hidden');
     for (const id of ['companyDriverAdminFacts','companyDriverCompanyFacts','companyDriverAssignedEquipment','companyDriverHistoryList','companyDriverBolsList',
@@ -1815,6 +1824,7 @@ const companyDriverTools = (() => {
 
   function backAdmin() {
     if (view?.source === 'payroll') return openPayroll(byId('companyPayrollTitle').textContent);
+    if (view?.source === 'past_employees') return showFleetSection('profiles');
     if (view?.source === 'drivers') return showFleetSection('drivers');
     if (view?.source === 'dispatch') return view.owner ? showFleetSection('dispatch', 'drivers') : showOfficeDispatch('drivers');
     if (view?.source === 'equipment') return view.owner ? showFleetSection('dispatch', 'equipment') : showOfficeDispatch('equipment');

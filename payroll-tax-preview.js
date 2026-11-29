@@ -1623,5 +1623,17 @@ const payrollTaxPreview = (() => {
   }
 
   dialog.addEventListener('close',() => { if (!dialog.open) reset(); });
-  return { open,reset,showSettlementYtd };
+  function savedOfficeStatement(record) {
+    const totals = Object.fromEntries(Object.entries(record.amounts).map(([key, amount]) => {
+      const prior = record.prior_totals[key];
+      return [key, Number.isFinite(prior) && Number.isFinite(amount) ? money(prior + amount) : null];
+    }));
+    const name = record.name || 'Pay statement';
+    const statement = statementPages(name,record.paid_on,record.statement,record.amounts,totals,record.ui_state,true);
+    const result = element('div');
+    result.append(statement,statementActions(statement,name,record.paid_on));
+    return result;
+  }
+
+  return { open,reset,showSettlementYtd,savedOfficeStatement };
 })();
