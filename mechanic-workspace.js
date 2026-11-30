@@ -8,7 +8,7 @@ const mechanicWorkspace = (() => {
  const today=()=>todayForZone(preferredZone);
  const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
  const orderFields=[['company','Customer company'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
- let activeTab, generation=0;
+ let activeTab, generation=0, invoiceSearch='';
  function el(tag,value){const e=document.createElement(tag);if(value!=null)e.textContent=value;return e}
  function action(label, fn){const b=el('button',label);b.type='button';b.className='outline';b.onclick=()=>void run(fn,b);return b}
  function panel(){const p=el('section');p.className='panel';return p}
@@ -35,7 +35,17 @@ const mechanicWorkspace = (() => {
  }
  function data(f){return Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==='string').map(([k,v])=>[k,v.trim()]))}
  function result(r){if(r.error)throw r.error;return r.data}
- async function list(kind){return result(await supabaseClient.from(table).select('id,kind,serial,data,created_at').eq('kind',kind).order('serial',{ascending:false}))}
+ function recordsQuery(kind){return supabaseClient.from(table).select('id,kind,serial,data,created_at').eq('kind',kind).order('serial',{ascending:false})}
+ async function list(kind){return result(await recordsQuery(kind))}
+ async function listInvoices(){
+  const user=currentUser, invoices=[], pageSize=250;
+  while(currentUser===user){
+   const next=result(await recordsQuery('invoice').range(invoices.length,invoices.length+pageSize-1));
+   invoices.push(...next);
+   if(next.length<pageSize)break;
+  }
+  return invoices;
+ }
  async function save(kind, values, id){
   const records=supabaseClient.from(table);
   return result(await (id?records.update({data:values}).eq('id',id):records.insert({kind,data:values})).select('id,kind,serial,data').single());
@@ -51,6 +61,9 @@ const mechanicWorkspace = (() => {
   host.append(table);
  }
  function valueLine(host,label,value){if(value!==''&&value!=null)host.append(el('p',label+': '+value))}
+ function invoiceTotal(invoice){
+  return (invoice.data.lines||[]).reduce((sum,line)=>sum+(Number(line.total)||0),0);
+ }
  function documentHeader(brand={}){
   const v=el('div');
   if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(brand.logo||'')){
@@ -65,9 +78,11 @@ const mechanicWorkspace = (() => {
   v.append(el('h3',caption(doc)));
   if(doc.kind==='invoice'){
    valueLine(v,'From',d.business);valueLine(v,'Bill to',d.customer);valueLine(v,'Date',d.issued);valueLine(v,'Due',d.due);
+   valueLine(v,'Work order',d.work_order_number);
+   valueLine(v,'Paid on',d.paid_on);
    const lines=d.lines||[];
    addTable(v,['Description','Quantity','Unit price','Amount'],lines.map(l=>[l.description,l.quantity,cash(l.rate),cash(l.total)]));
-   v.append(el('h3','Total due: '+cash(lines.reduce((sum,l)=>sum+Number(l.total),0))));
+   v.append(el('h3',(d.paid_on?'Total paid: ':'Total due: ')+cash(invoiceTotal(doc))));
    if(d.notes)v.append(el('p',d.notes));
    return v;
   }
@@ -77,7 +92,7 @@ const mechanicWorkspace = (() => {
   addTable(v,['Part','Part number','Price'],parts.map(p=>[p.name,p.number,cash(p.price)]));
   if(labor.mode==='By time')valueLine(v,'Labor',labor.hours+' hours at '+cash(labor.rate)+' per hour');
   else valueLine(v,'Labor',cash(labor.rate));
-  v.append(el('h3','Total: '+cash(parts.reduce((sum,p)=>sum+Number(p.price),0)+laborTotal(labor))));
+  const totals=orderTotals(doc.kind);totals.update(parts,labor);v.append(totals.view);
   if(d.inspection?.inspector){
    v.append(el('h3','Annual DOT inspection'));
    for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(v,label,d.inspection[key]);
@@ -85,7 +100,30 @@ const mechanicWorkspace = (() => {
   }
   return v;
  }
- function laborTotal(l){return l.mode==='By time'?Math.round(Number(l.hours)*Number(l.rate)):Number(l.rate)||0}
+ function lineTotal(quantity,rate){
+  const hundredths=Math.round((Number(quantity)||0)*100);
+  const cents=Number(rate)||0;
+  const whole=Math.trunc(hundredths/100);
+  return whole*cents+Math.round((hundredths-whole*100)*cents/100);
+ }
+ function orderTotals(kind){
+  const view=el('dl');view.className='dispatch-detail-facts';
+  const amounts=[labels[kind]+' Total','Parts Total','Labor Total'].map(label=>{
+   const cell=el('div'), amount=el('dd');
+   cell.append(el('dt',label),amount);view.append(cell);
+   return amount;
+  });
+  amounts[0].setAttribute('aria-live','polite');
+  function update(parts,labor){
+   const partsCost=parts.reduce((sum,part)=>sum+(Number(part.price)||0),0);
+   const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
+   [partsCost+laborCost,partsCost,laborCost].forEach((value,i)=>{
+    const formatted=cash(value);
+    if(amounts[i].textContent!==formatted)amounts[i].textContent=formatted;
+   });
+  }
+  return {view,update};
+ }
  function downloadBlob(file){reportPdf.download(file)}
  function emailDraft(recipient,subject){window.location.href='mailto:'+encodeURIComponent(recipient)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Please attach the downloaded PDF before sending.')}
  async function brand(){return (await list('branding'))[0]?.data||{}}
@@ -112,11 +150,11 @@ const mechanicWorkspace = (() => {
   return card;
  }
  const cents=s=>Math.round(Number(s||0)*100);
- function addPart(host, part={}){
+ function addPart(host, part, onChange){
   const r=el('fieldset');r.className='form-grid fleet-account-fields';
   r.innerHTML=input('name','Part name','text',part.name||'',true)+input('part','Part number','text',part.number||'')+
    input('price','Price (USD)','number',part.price==null?'':part.price/100,true,'min="0" max="9999999" step=".01"');
-  r.append(action('Remove part',()=>r.remove()));host.append(r);
+  r.append(action('Remove part',()=>{r.remove();onChange()}));host.append(r);
  }
  function orderEditor(kind, existing, template={}){
   const d=existing?.data||template, card=panel(), parts=el('div');let inspectFields;
@@ -139,10 +177,19 @@ const mechanicWorkspace = (() => {
     }
     const doc=await save(kind,values,existing?.id);await openTab(activeTab,doc);status.textContent=caption(doc)+' saved.';
    });
-  f.querySelector('[data-parts]').append(parts,action('Add part',()=>{if(parts.children.length<50)addPart(parts)}));
-  for(const part of d.parts||[])addPart(parts,part);
+  const totals=orderTotals(kind);
+  f.querySelector('button[type=submit]').before(totals.view);
+  const updateTotal=()=>{
+   const partPrices=[...parts.querySelectorAll('[name=price]')].map(field=>({price:cents(field.value)}));
+   const labor={mode:f.elements.mode.value,hours:f.elements.hours.value,rate:cents(f.elements.rate.value)};
+   totals.update(partPrices,labor);
+  };
+  f.querySelector('[data-parts]').append(parts,action('Add part',()=>{if(parts.children.length<50)addPart(parts,{},updateTotal)}));
+  for(const part of d.parts||[])addPart(parts,part,updateTotal);
+  f.addEventListener('input',updateTotal);
   const updateLabor=()=>{const time=f.elements.mode.value==='By time';const hours=f.elements.hours;hours.disabled=!time;hours.required=time;hours.closest('label').hidden=!time;f.elements.rate.closest('label').firstChild.textContent=time?'Hourly rate (USD)':'Flat labor charge (USD)'};
-  f.elements.mode.addEventListener('change',updateLabor);updateLabor();
+  f.elements.mode.addEventListener('change',()=>{updateLabor();updateTotal()});
+  updateLabor();updateTotal();
   if(kind==='order'){
    const slot=f.querySelector('[data-inspection]');
    const begin=()=>{
@@ -180,11 +227,15 @@ const mechanicWorkspace = (() => {
   if(v!==generation||user!==currentUser)return;
   card.append(action('Edit '+labels[kind].toLowerCase(),()=>{const e=orderEditor(kind,doc);card.replaceWith(e)}));
   if(kind==='estimate')card.append(action('Create work order from estimate',()=>openTab('Work Orders',{new:true,template:doc.data})));
-  if(kind==='order')card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
+  if(kind==='order'){
+   card.append(action('Generate Invoice',()=>mechanicInvoices.openFromWorkOrder(doc,number(doc),
+    ()=>run(()=>openTab('Work Orders',doc)),()=>page.classList.contains('active')&&card.isConnected)));
+   card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
+  }
   body.append(card);
  }
  async function records(selected){
-  const v=generation, [uploads,invoices,orders]=await Promise.all([list('record'),list('invoice'),list('order')]);
+  const v=generation, [uploads,orders]=await Promise.all([list('record'),list('order')]);
   if(v!==generation)return;
   const f=form('<h2>Upload a private record</h2>'+select('category','Category',['Receipt','Bank record','Other document'],'Receipt')+
    '<label class="field">Work order<select name="work_order">'+options(orders.map(o=>({id:o.id,label:number(o)})),'No work order')+'</select></label>'+
@@ -211,10 +262,67 @@ const mechanicWorkspace = (() => {
   card.append(action('Export records spreadsheet (CSV)',()=>exportCsv('Mechanic-records.csv',
    [['File','Category','Work order','Uploaded'],...uploads.map(r=>[r.data.name,r.data.category,r.data.order_number,r.created_at])])));
   body.append(card);
-  const invoiceCard=panel();invoiceCard.append(el('h2','Saved invoices'),action('New invoice',()=>mechanicInvoices.open()));
-  for(const invoice of invoices)invoiceCard.append(action(caption(invoice),()=>openTab('Records',{invoice})));
-  body.append(invoiceCard);
-  if(selected?.invoice){const preview=await documentPanel(selected.invoice);if(v===generation)body.append(preview)}
+ }
+ async function setInvoicePayment(invoice, paidOn){
+  const version=generation, user=currentUser;
+  const updated=await updateInvoice(invoice,{...invoice.data,paid_on:paidOn});
+  if(version!==generation||user!==currentUser||!page.classList.contains('active'))return;
+  await openTab('Invoices',updated);
+  status.textContent=paidOn?'Payment recorded.':'Invoice moved to Processing.';
+ }
+ function invoicePayment(invoice){
+  if(invoice.data.paid_on)return action('Move to Processing',()=>setInvoicePayment(invoice,null));
+  return form(input('paid_on','Payment date','date',today(),true,'max="'+today()+'"'),'Mark Paid',f=>{
+   const paidOn=f.elements.paid_on.value;
+   if(!paidOn||paidOn>today())throw Error('Enter a payment date on or before today.');
+   return setInvoicePayment(invoice,paidOn);
+  });
+ }
+ async function invoices(selected){
+  const v=generation, saved=await listInvoices();
+  if(v!==generation)return;
+  const cutoff=today(), year=cutoff.slice(0,4);
+  const gross=saved.filter(invoice=>invoice.data.paid_on>=year+'-01-01'&&invoice.data.paid_on<=cutoff)
+   .reduce((sum,invoice)=>sum+invoiceTotal(invoice),0);
+  const summary=panel();
+  summary.append(el('h2','Gross income YTD'),el('strong',cash(gross)),el('p','Paid invoices in '+year));
+  const searchField=el('label','Search invoices'), search=el('input');
+  searchField.className='field';search.type='search';search.placeholder='Invoice number, customer, or work order';
+  search.value=invoiceSearch;searchField.append(search);
+  const groups=[['Processing',false],['Paid',true]].map(([heading,paid])=>{
+   const section=panel(), records=el('div');
+   records.className='dispatch-load-list';
+   section.append(el('h2',heading),records);
+   return {section,records,paid};
+  });
+  function paint(){
+   const query=invoiceSearch.trim().toLowerCase();
+   for(const {records,paid} of groups){
+    const rows=saved.filter(invoice=>Boolean(invoice.data.paid_on)===paid&&
+     [invoice.data.number,invoice.data.customer,invoice.data.work_order_number].join(' ').toLowerCase().includes(query));
+    records.replaceChildren(...rows.map(invoice=>{
+     const record=el('article'), info=el('div');record.className='dispatch-load-row';
+     info.append(el('strong',caption(invoice)));
+     const details=[invoice.data.customer,invoice.data.work_order_number,invoice.data.paid_on||invoice.data.issued,cash(invoiceTotal(invoice))]
+      .filter(Boolean).join(' · ');
+     info.append(el('p',details));
+     record.append(info,action('View Invoice',()=>openTab('Invoices',invoice)));
+     return record;
+    }));
+    if(!rows.length)records.append(el('p',query?'No invoices match this search.':paid?'No paid invoices.':'No invoices in processing.'));
+   }
+  }
+  search.addEventListener('input',()=>{invoiceSearch=search.value;paint()});
+  body.append(summary,searchField);
+  if(selected){
+   const latest=saved.find(invoice=>invoice.id===selected.id);
+   if(latest){
+    const preview=await documentPanel(latest);
+    if(v!==generation)return;
+    body.append(preview,invoicePayment(latest));
+   }
+  }
+  body.append(...groups.map(group=>group.section));paint();
  }
  function exportCsv(name, rows){
   const quote=value=>{let s=String(value??'');if(/^[=+@\t\r]/.test(s)||/^-(?!\d)/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
@@ -322,28 +430,57 @@ const mechanicWorkspace = (() => {
   if(!docs.length)body.append(el('p','No shared documents.'));
   for(const doc of docs){const card=await documentPanel(doc,true);if(v!==generation)return;body.append(card)}
  }
- const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Records:records,Assets:assets,Ledger:ledger,'Document Header':branding,'Shared Documents':inbox};
+ function renderNavigation(nav, selected){
+  nav.replaceChildren(...['Work Orders','Estimates','Annual DOT'].map(tab=>{
+   const button=action(tab,()=>tab==='Annual DOT'?annualDotInspections.openMechanic():openTab(tab));
+   button.setAttribute('aria-pressed',String(tab===selected));
+   return button;
+  }));
+ }
+ const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Invoices:invoices,Records:records,Assets:assets,Ledger:ledger,'Document Header':branding,'Shared Documents':inbox};
  async function openTab(tab, selected){
   if(!currentUser)return;
   const role=accountTypeFor(currentUser);
   if(tab!=='Shared Documents'&&role!=='mechanic')return;
-  const v=++generation;activeTab=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
+  const v=++generation;activeTab=tab;page.dataset.section=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
   const nav=by('mechanicWorkspaceNav');
-  nav.replaceChildren(...(role==='mechanic'?Object.keys(renderers).filter(t=>t!=='Shared Documents').map(t=>{
-    const btn=action(t,()=>openTab(t));btn.setAttribute('aria-pressed',String(t===tab));return btn;
-  }).concat(action('Fleet Messaging',()=>companyMessaging.open())):[]));
+  if(role==='mechanic'&&tab!=='Invoices')renderNavigation(nav,tab);
+  else nav.replaceChildren();
   body.replaceChildren();status.textContent='Loading…';
   await renderers[tab](selected);
   if(v===generation&&status.textContent==='Loading…')status.textContent='';
  }
- function open(tab='Work Orders'){void run(()=>openTab(tab))}
- function reset(){generation++;body.replaceChildren();status.textContent=''}
- function saveInvoice(data){return save('invoice',data)}
+ function open(tab='Work Orders',selected){void run(()=>openTab(tab,selected))}
+ function reset(){generation++;invoiceSearch='';body.replaceChildren();status.textContent=''}
+ async function invoiceForWorkOrder(orderId){
+  return result(await supabaseClient.from(table).select('id,kind,serial,data').eq('kind','invoice')
+   .eq('data->>work_order_id',orderId).maybeSingle());
+ }
+ async function updateInvoice(existing,data){
+  const values={...data,revision:crypto.randomUUID()};
+  const query=supabaseClient.from(table).update({data:values}).eq('id',existing.id).eq('kind','invoice');
+  if(existing.data.revision)query.eq('data->>revision',existing.data.revision);
+  else query.is('data->>revision',null);
+  const updated=result(await query.select('id,kind,serial,data').maybeSingle());
+  if(!updated)throw Error('This invoice changed in another session. Reopen it before saving.');
+  return updated;
+ }
+ async function saveInvoice(data, existing){
+  if(!existing){
+   try{return await save('invoice',{...data,revision:crypto.randomUUID()})}
+   catch(error){
+    if(error.code!=='23505')throw error;
+    throw Error('This work order already has an invoice. Reopen it to view the saved version.');
+   }
+  }
+  if(existing.data.paid_on)throw Error('Move this invoice to Processing before editing it.');
+  return updateInvoice(existing,data);
+ }
  by('mechanicWorkspaceBack').onclick=()=>{
   const role=accountTypeFor(currentUser);
   if(role==='fleet')showFleetSection('dashboard');
   else if(role==='driver')showPage('dashboardPage');
   else void openOwnRigTrackerProfile();
  };
- return {open,reset,saveInvoice,brand,documentHeader};
+ return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentHeader,renderNavigation,lineTotal};
 })();

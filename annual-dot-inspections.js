@@ -398,6 +398,7 @@ const annualDotInspections = (() => {
     if (!user || accountTypeFor(user)!=='mechanic') return;
     const token = mechanicRequest = {};
     showPage('mechanicAnnualDotPage');
+    mechanicWorkspace.renderNavigation(byId('mechanicAnnualDotNav'),'Annual DOT');
     const status = byId('mechanicAnnualDotStatus');
     const picker = byId('mechanicAnnualDotUnit');
     const host = byId('mechanicAnnualDotHistory');

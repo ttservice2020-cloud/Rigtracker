@@ -1541,12 +1541,12 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  </section>
  <section id="mechanicWorkspacePage" class="page fleet-account-page" aria-labelledby="mechanicWorkspaceTitle">
   <div class="page-head"><div><button class="back" type="button" id="mechanicWorkspaceBack">← Back</button><h1 id="mechanicWorkspaceTitle">Work Orders</h1></div></div>
-  <nav id="mechanicWorkspaceNav" class="dispatch-actions" aria-label="Mechanic workspace"></nav>
+  <nav id="mechanicWorkspaceNav" class="company-driver-record-nav" aria-label="Mechanic workspace"></nav>
   <p id="mechanicWorkspaceStatus" role="status"></p>
   <div id="mechanicWorkspaceBody"></div>
  </section>
  <section id="mechanicInvoicePage" class="page fleet-account-page" aria-labelledby="mechanicInvoiceTitle">
-  <div class="page-head"><div><button class="back" type="button" onclick="openOwnRigTrackerProfile()">← Back to Dashboard</button><h1 id="mechanicInvoiceTitle">New Invoice</h1></div></div>
+  <div class="page-head"><div><button class="back" type="button" id="mechanicInvoiceBack">← Back to Dashboard</button><h1 id="mechanicInvoiceTitle">New Invoice</h1></div></div>
   <form id="mechanicInvoiceForm" class="panel">
    <div class="form-grid fleet-account-fields">
     <div class="field"><label for="mechanicInvoiceBusiness">Business or mechanic name</label><input id="mechanicInvoiceBusiness" name="business" maxlength="100" required></div>
@@ -1560,6 +1560,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div id="mechanicInvoiceItems"></div>
    <div class="employee-setup-actions"><button class="outline" id="mechanicInvoiceAdd" type="button">Add line item</button></div>
    <div class="field"><label for="mechanicInvoiceNotes">Notes or payment instructions</label><textarea id="mechanicInvoiceNotes" name="notes" maxlength="1000"></textarea></div>
+   <p><strong>Total due</strong> <output id="mechanicInvoiceTotal">$0.00</output></p>
    <div class="employee-setup-actions"><button class="primary-btn" type="submit">Prepare invoice</button></div>
   </form>
   <template id="mechanicInvoiceItem">
@@ -1576,7 +1577,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div id="mechanicInvoicePreview"></div>
    <div class="employee-setup-actions">
     <button class="outline" id="mechanicInvoiceSave" type="button" disabled>Download PDF</button>
-    <button class="outline" id="mechanicInvoiceRecord" type="button" disabled>Save to Records</button>
+    <button class="outline" id="mechanicInvoiceRecord" type="button" disabled>Save Invoice</button>
     <button class="primary-btn" id="mechanicInvoiceEmailButton" type="button" disabled>Email invoice</button>
    </div>
   </section>
@@ -1584,6 +1585,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <section id="mechanicAnnualDotPage" class="page fleet-account-page" aria-labelledby="mechanicAnnualDotTitle">
   <div class="page-head"><div><button class="back" type="button" onclick="showPage('rigTrackerProfilePage')">← Back to Profile</button>
    <h1 id="mechanicAnnualDotTitle">Annual DOT Inspections</h1></div></div>
+  <nav id="mechanicAnnualDotNav" class="company-driver-record-nav" aria-label="Mechanic workspace"></nav>
   <section class="panel">
    <div class="field"><label for="mechanicAnnualDotUnit">Equipment unit</label><select id="mechanicAnnualDotUnit" disabled></select></div>
    <p id="mechanicAnnualDotStatus" class="muted" role="status"></p>
@@ -1613,8 +1615,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
       <button class="outline" type="button" id="companyDriverMessagesButton" onclick="companyMessaging.open()">Messages</button>
      </div>
      <button class="outline hidden" id="mechanicMessagesButton" type="button" onclick="companyMessaging.open()">Messages</button>
-     <button class="outline hidden" id="mechanicWorkspaceButton" type="button" onclick="mechanicWorkspace.open()">Work Orders and Records</button>
-     <button class="outline hidden" id="mechanicInvoiceButton" type="button" onclick="mechanicInvoices.open()">New Invoice</button>
+     <button class="outline hidden" id="mechanicWorkspaceButton" type="button" onclick="mechanicWorkspace.open()">Work Orders</button>
+     <button class="outline hidden" id="mechanicInvoicesButton" type="button" onclick="mechanicWorkspace.open('Invoices')">Invoices</button>
      <button class="outline hidden" id="mechanicAnnualDotButton" type="button" onclick="annualDotInspections.openMechanic()">Annual DOT Inspections</button>
      <button class="outline" type="button" data-install-app>Install App</button>
     </div>
@@ -2311,6 +2313,15 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <button type="button" class="outline" id="accountSettingsPasswordButton" onclick="changeAccountSettingsPassword()">Change password</button>
   <form method="dialog"><button type="submit" class="outline">Close</button></form>
  </div>
+ <details class="hidden" id="accountMechanicTools">
+  <summary>Mechanic tools</summary>
+  <div class="dispatch-actions">
+   <button type="button" class="outline" data-mechanic-tool="Records">Records</button>
+   <button type="button" class="outline" data-mechanic-tool="Assets">Assets</button>
+   <button type="button" class="outline" data-mechanic-tool="Ledger">Ledger</button>
+   <button type="button" class="outline" data-mechanic-tool="Document Header">Document Header</button>
+  </div>
+ </details>
  <details class="hidden" id="accountDeleteSettings">
   <summary>Delete my account</summary>
   <p>Your account will be paused for 14 days. Sign in during that time to reactivate it. After 14 days, your sign-in access is permanently deleted. Fleet load and payroll records are retained.</p>
@@ -2648,14 +2659,14 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch-preview-lab-v2.js"></script>
-<script src="./linked-profiles.js?v=employee-top-nav-1"></script>
+<script src="./linked-profiles.js?v=work-order-invoice-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
  <div id="annualDotDialogContent"></div>
 </dialog>
 <div id="annualDotPrint"></div>
 <script src="./annual-dot-checklist.js?v=1"></script>
-<script src="./annual-dot-inspections.js?v=truck-queue-1"></script>
+<script src="./annual-dot-inspections.js?v=mechanic-nav-1"></script>
 <script src="./fleet-truck-work-orders.js?v=1"></script>
 <script src="./fleet-processing-sections.js?v=1"></script>
 <script src="./fleet-equipment.js?v=annual-dot-work-orders-1"></script>
@@ -2671,8 +2682,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=mechanic-workspace-1"></script>
-<script src="./mechanic-workspace.js"></script>
-<script src="./mechanic-invoices.js?v=records-1"></script>
+<script src="./mechanic-workspace.js?v=work-order-invoice-1"></script>
+<script src="./mechanic-invoices.js?v=work-order-invoice-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=realtime-1"></script>
@@ -2850,7 +2861,7 @@ employeeNavRow.append(officeNavTools);
 document.getElementById('fleetEmployeePage').append(document.getElementById('officeNoTools'));
 const employeeProfileNavItems={
  company:['profileDriverLoadsButton','ownDriverDocumentsButton','companyDriverPayButton','ownDriverTaxButton','companyDriverClockButton','companyDriverMessagesButton'],
- mechanic:['mechanicDashboardTab','mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoiceButton','mechanicAnnualDotButton']
+ mechanic:['mechanicDashboardTab','mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoicesButton','mechanicAnnualDotButton']
 };
 const employeeProfileNavHomes=new Map(Object.values(employeeProfileNavItems).flat().map(id=>{
  const button=document.getElementById(id);
@@ -2880,6 +2891,8 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
   const currentView=page==='rigTrackerProfilePage'?profileDetails.dataset.mechanicView:null;
   document.getElementById('mechanicDashboardTab').setAttribute('aria-pressed',String(currentView==='dashboard'));
   document.getElementById('mechanicMyProfileTab').setAttribute('aria-pressed',String(currentView==='profile'));
+  const workspace=document.getElementById('mechanicWorkspacePage');
+  document.getElementById('mechanicInvoicesButton').setAttribute('aria-current',page===workspace.id&&workspace.dataset.section==='Invoices'?'page':'false');
  }
  employeeNavTop.classList.toggle('hidden',role!=='employee'&&!profileReady);
 }
@@ -2906,6 +2919,9 @@ function openAccountSettings(){
  deletion.classList.toggle('hidden',!canManageOwnAccountDeletion(currentUser));
  document.getElementById('fleetAdminDeletionNotice').classList.toggle('hidden',role!=='fleet');
  deletion.open=false;
+ const mechanicTools=document.getElementById('accountMechanicTools');
+ mechanicTools.classList.toggle('hidden',role!=='mechanic');
+ mechanicTools.open=false;
  document.getElementById('accountSettingsDialog').showModal();
 }
 function changeAccountSettingsPassword(){
@@ -2913,6 +2929,12 @@ function changeAccountSettingsPassword(){
  openRigTrackerPasswordChange(true,{fromSettings:true});
 }
 
+document.getElementById('accountMechanicTools').addEventListener('click',event=>{
+ const tool=event.target.closest('[data-mechanic-tool]');
+ if(!tool||accountTypeFor(currentUser)!=='mechanic')return;
+ document.getElementById('accountSettingsDialog').close();
+ mechanicWorkspace.open(tool.dataset.mechanicTool);
+});
 document.getElementById('accountSettingsDialog').addEventListener('close',()=>{
  document.getElementById('accountDeleteForm').reset();
  document.getElementById('accountDeleteStatus').textContent='';
