@@ -47,6 +47,8 @@ button{cursor:pointer}
 .truck{width:80px;height:42px}
 .brand span{white-space:nowrap}
 .top-actions{display:flex;align-items:center;gap:12px;color:var(--muted)}
+.top-actions #officeEmployeeIdentity{display:block;overflow-wrap:anywhere}
+.top-actions:has(#officeEmployeeIdentity:not(.hidden)) #accountLabel{display:none}
 .top-actions button,.outline{color:var(--white);background:transparent;border:2px solid var(--accent);border-radius:10px;padding:9px 15px;font-weight:700}
 main{max-width:1440px;margin:0 auto;padding:24px 3% 48px}
 h1{font-size:clamp(30px,4vw,48px);margin:10px 0 16px}
@@ -196,6 +198,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  .truck{width:56px;height:34px}
  .top-actions{gap:6px}
  .top-actions span{display:none}
+ .brandbar:has(#officeEmployeeIdentity:not(.hidden)){flex-wrap:wrap}
+ .brandbar:has(#officeEmployeeIdentity:not(.hidden)) .top-actions{flex-wrap:wrap}
+ .top-actions #officeEmployeeIdentity{font-size:13px}
  .brandbar.fleet-header{flex-wrap:wrap}
  .fleet-header .top-actions #accountLabel{display:block;font-size:13px;overflow-wrap:anywhere}
  .stats{gap:10px}
@@ -503,7 +508,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .driver-load-stops li[aria-current="step"]{border-color:#4c8dff;background:#13294a}
 #companySignupFields{border:0;padding:0;margin:0;min-inline-size:0}
 </style>
-<link rel="stylesheet" href="./dispatch.css?v=history-filters-1">
+<link rel="stylesheet" href="./dispatch.css?v=compact-tabs-1">
 <link rel="stylesheet" href="./annual-dot-inspections.css?v=work-orders-1">
 <link rel="stylesheet" href="./driver-app.css?v=hazmat-1">
 <link rel="stylesheet" href="./office-tools.css?v=withholding-forms-1">
@@ -515,7 +520,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <span class="truck-emblem truck" aria-hidden="true"></span>
   <span>RigTracker Pro</span>
  </div>
- <div class="top-actions"><span id="accountLabel">Owner Op</span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="hidden" type="button" id="sharedMechanicDocumentsButton" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" onclick="signOut({remindClock:true})">Sign Out</button></div>
+ <div class="top-actions"><span id="accountLabel">Owner Op</span><span class="hidden" id="officeEmployeeIdentity"></span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="hidden" type="button" id="sharedMechanicDocumentsButton" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" onclick="signOut({remindClock:true})">Sign Out</button></div>
 </header>
 <div class="hidden no-print" id="fleetAdminTop">
  <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
@@ -2673,7 +2678,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-notifications.js?v=preview-lab-1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
 <script src="./employee-card.js?v=1"></script>
-<script src="./office-tools.js?v=dispatch-split-1"></script>
+<script src="./office-tools.js?v=office-identity-1"></script>
 <script src="./employee-access.js?v=1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=salary-stubs-1"></script>
@@ -2855,7 +2860,7 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
  }
  const officeDashboard=document.getElementById('officeDashboardNav');
  const driverDashboard=document.getElementById('companyDriverDashboardNav');
- officeDashboard.classList.toggle('hidden',role!=='employee');
+ officeDashboard.classList.toggle('hidden',role!=='employee'||officeTools.has('dispatch'));
  driverDashboard.classList.toggle('hidden',role!=='company');
  officeDashboard.setAttribute('aria-current',page==='fleetEmployeePage'?'page':'false');
  driverDashboard.setAttribute('aria-current',page==='rigTrackerProfilePage'?'page':'false');
@@ -3949,13 +3954,13 @@ async function createFleetEmployee(event){
 async function loadEmployeeAccount(){
  const employee=currentUser;
  const summary=document.getElementById('employeeAccountSummary');
+ summary.classList.remove('hidden');
  summary.textContent='Loading your profile…';
  showPage('fleetEmployeePage');
  const {data,error}=await officeTools.readEmployee(employee);
  if(currentUser!==employee)return;
  if(data?.password_required){openRigTrackerPasswordChange(true);return}
- summary.textContent=error||!data?'Could not load your employee profile. Contact your Fleet Admin.':
-  'Signed in as '+data.fleet_id+'-'+data.employee_id+'.';
+ summary.textContent=error||!data?'Could not load your employee profile. Contact your Fleet Admin.':'';
  if(data&&!error){
   officeTools.setEmployee(data);
   startFleetPresenceTimer(markFleetEmployeeOnline,45000);

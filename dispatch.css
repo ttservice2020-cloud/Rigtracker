@@ -37,7 +37,9 @@
 .dispatch-rail-list button:hover,.dispatch-rail-list button:focus-visible{border-color:var(--accent)}
 .dispatch-rail-list small{color:var(--muted);font-size:12px}
 .dispatch-center{min-width:0;container:dispatch / inline-size}
-.dispatch-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.dispatch-nav{display:flex;flex-wrap:nowrap;gap:3px;min-width:0;padding:3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;border-radius:12px}
+.dispatch-nav button{flex:1 0 auto;min-height:36px;padding:5px 8px;border-radius:8px;font-size:13px;white-space:nowrap}
+.dispatch-nav button:focus-visible{outline-offset:-2px}
 .dispatch-nav button[aria-selected="true"]{background:#173a58;border-color:#358ce0;color:#edf6ff}
 .dispatch-subheading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .dispatch-subheading h2{margin:0}
@@ -87,7 +89,6 @@
 .dispatch-panel details[open] summary{margin-bottom:10px}
 @media(max-width:880px){
  .dispatch-workspace{grid-template-columns:minmax(115px,25%) minmax(0,1fr);gap:10px}
- .dispatch-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
  .dispatch-fields{grid-template-columns:minmax(0,1fr)}
 }
 @container dispatch (max-width:510px){
@@ -104,8 +105,6 @@
  .dispatch-rail h2{font-size:14px;overflow-wrap:anywhere}
  .dispatch-rail-list button{padding:6px;font-size:12px}
  .dispatch-rail-list small{font-size:11px}
- .dispatch-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
- .dispatch-nav button{overflow-wrap:anywhere}
  .dispatch-fields .field label{font-size:13px}
  .dispatch-panel .panel,.dispatch-stop{padding:9px}
  .dispatch-load-row{grid-template-columns:minmax(0,1fr);padding:8px;font-size:13px}
