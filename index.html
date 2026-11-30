@@ -1490,6 +1490,41 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <div class="dispatch-load-list" id="formerEmployeeRecords"></div>
   <button class="outline hidden" id="formerEmployeeMore" type="button">Load More</button>
  </section>
+ <section id="mechanicInvoicePage" class="page fleet-account-page" aria-labelledby="mechanicInvoiceTitle">
+  <div class="page-head"><div><button class="back" type="button" onclick="openOwnRigTrackerProfile()">← Back to Dashboard</button><h1 id="mechanicInvoiceTitle">New Invoice</h1></div></div>
+  <form id="mechanicInvoiceForm" class="panel">
+   <div class="form-grid fleet-account-fields">
+    <div class="field"><label for="mechanicInvoiceBusiness">Business or mechanic name</label><input id="mechanicInvoiceBusiness" name="business" maxlength="100" required></div>
+    <div class="field"><label for="mechanicInvoiceNumber">Invoice number</label><input id="mechanicInvoiceNumber" name="number" maxlength="32" required></div>
+    <div class="field"><label for="mechanicInvoiceCustomer">Customer name</label><input id="mechanicInvoiceCustomer" name="customer" maxlength="100" required></div>
+    <div class="field"><label for="mechanicInvoiceEmail">Customer email</label><input id="mechanicInvoiceEmail" name="email" type="email" maxlength="254"></div>
+    <div class="field"><label for="mechanicInvoiceDate">Invoice date</label><input id="mechanicInvoiceDate" name="issued" type="date" required></div>
+    <div class="field"><label for="mechanicInvoiceDue">Due date</label><input id="mechanicInvoiceDue" name="due" type="date"></div>
+   </div>
+   <h2>Line items</h2>
+   <div id="mechanicInvoiceItems"></div>
+   <div class="employee-setup-actions"><button class="outline" id="mechanicInvoiceAdd" type="button">Add line item</button></div>
+   <div class="field"><label for="mechanicInvoiceNotes">Notes or payment instructions</label><textarea id="mechanicInvoiceNotes" name="notes" maxlength="1000"></textarea></div>
+   <div class="employee-setup-actions"><button class="primary-btn" type="submit">Prepare invoice</button></div>
+  </form>
+  <template id="mechanicInvoiceItem">
+   <fieldset class="form-grid fleet-account-fields">
+    <legend></legend>
+    <label class="field">Description<input name="description" maxlength="200" required></label>
+    <label class="field">Quantity<input name="quantity" type="number" min=".01" max="99999.99" step=".01" value="1" required></label>
+    <label class="field">Unit price (USD)<input name="rate" type="number" min="0" max="999999.99" step=".01" required></label>
+    <button class="outline" type="button" data-remove-invoice-line>Remove line</button>
+   </fieldset>
+  </template>
+  <p id="mechanicInvoiceStatus" role="status"></p>
+  <section class="panel hidden" id="mechanicInvoiceOutput" aria-label="Invoice PDF">
+   <div id="mechanicInvoicePreview"></div>
+   <div class="employee-setup-actions">
+    <button class="outline" id="mechanicInvoiceSave" type="button" disabled>Download PDF</button>
+    <button class="primary-btn" id="mechanicInvoiceEmailButton" type="button" disabled>Email invoice</button>
+   </div>
+  </section>
+ </section>
  <section id="mechanicAnnualDotPage" class="page fleet-account-page" aria-labelledby="mechanicAnnualDotTitle">
   <div class="page-head"><div><button class="back" type="button" onclick="showPage('rigTrackerProfilePage')">← Back to Profile</button>
    <h1 id="mechanicAnnualDotTitle">Annual DOT Inspections</h1></div></div>
@@ -1518,6 +1553,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
       <button class="outline" type="button" id="companyDriverMessagesButton" onclick="companyMessaging.open()">Messages</button>
      </div>
      <button class="outline hidden" id="mechanicMessagesButton" type="button" onclick="companyMessaging.open()">Messages</button>
+     <button class="outline hidden" id="mechanicInvoiceButton" type="button" onclick="mechanicInvoices.open()">New Invoice</button>
      <button class="outline hidden" id="mechanicAnnualDotButton" type="button" onclick="annualDotInspections.openMechanic()">Annual DOT Inspections</button>
      <button class="outline" type="button" data-install-app>Install App</button>
     </div>
@@ -1533,7 +1569,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     </section>
     <section class="panel">
      <h2>Link to a fleet</h2>
-     <p class="muted">Share the six-character key with your fleet office. It works once and expires after 24 hours.</p>
+     <p class="muted" id="ownLinkInstructions">Share the six-character key with your fleet office. It works once and expires after 24 hours.</p>
      <p class="muted" id="ownLinkAccess"></p>
      <div class="field hidden" id="ownLinkKeyField"><label for="ownLinkKey">Link key</label><input id="ownLinkKey" readonly autocomplete="off" spellcheck="false"></div>
      <p class="muted" id="ownLinkKeyStatus" role="status"></p>
@@ -1558,6 +1594,15 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
      <h2>Linked fleets</h2>
      <p class="muted" id="ownRigTrackerLinksStatus" role="status"></p>
      <ul id="ownRigTrackerLinks"></ul>
+    </section>
+    <section class="panel hidden" id="ownerMechanicConnections">
+     <h2 id="ownerMechanicHeading">Linked mechanics</h2>
+     <form id="ownerMechanicLinkForm" class="form-grid fleet-account-fields">
+      <div class="field"><label for="ownerMechanicLinkKey">Mechanic link key</label><input id="ownerMechanicLinkKey" required maxlength="30" autocomplete="off" spellcheck="false"></div>
+      <div class="employee-setup-actions"><button class="primary-btn" type="submit">Link mechanic</button></div>
+     </form>
+     <p class="muted" id="ownerMechanicStatus" role="status"></p>
+     <div id="ownerMechanicList" class="dispatch-load-list"></div>
     </section>
    </div>
   </section>
@@ -2540,7 +2585,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch-preview-lab-v2.js"></script>
-<script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1-account-settings-1"></script>
+<script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1-account-settings-1-mechanic-links"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
  <div id="annualDotDialogContent"></div>
@@ -2562,7 +2607,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-rules.js?v=4"></script>
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
-<script src="./report-pdf.js?v=1"></script>
+<script src="./report-pdf.js?v=mechanic-invoices-1"></script>
+<script src="./mechanic-invoices.js"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=realtime-1"></script>
@@ -2944,6 +2990,7 @@ async function signOut({remindClock=false,local=false}={}){
   updateEmployeeUsername();
   document.getElementById('fleetEmployeeRows').replaceChildren();
   resetLinkedProfileScreens();
+  mechanicInvoices.reset();
   companyDriverTools.reset();
   companyMessaging.reset();
   driverLoadWorkflow.reset();
