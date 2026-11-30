@@ -1294,7 +1294,7 @@ const driverLoadWorkflow = (() => {
       trailerNumber: load.incomingTrailer === '' ? 'Bobtail' : load.incomingTrailer ?? load.freight?.trailerNumber
     };
     const cards = node('div', '', 'load-offer-grid');
-    cards.append(offerFreight(freight), offerStops(load, 'pickup', true), offerStops(load, 'delivery', true));
+    cards.append(offerStops(load, 'pickup', true), offerStops(load, 'delivery', true), offerFreight(freight));
     const relay = relayCard(load, freight);
     if (relay) cards.append(relay);
     if (load.pay) cards.append(offerPay(load.pay));
