@@ -13,6 +13,10 @@ const reportPdf = (() => {
 
   function* content(node) {
     if (node.matches(omitted)) return;
+    if (node.matches('img[data-report-logo]')) {
+      if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(node.src)) yield {logo:node.src};
+      return;
+    }
     if (node.matches('table')) {
       for (const row of node.rows) {
         const cells = [...row.cells].filter(cell => !cell.matches(omitted));
@@ -35,7 +39,7 @@ const reportPdf = (() => {
     }
     let inline = [];
     for (const child of node.childNodes) {
-      if (child.nodeType === Node.ELEMENT_NODE && (child.matches(blocks) || child.querySelector(blocks))) {
+      if (child.nodeType === Node.ELEMENT_NODE && (child.matches(blocks+', img[data-report-logo]') || child.querySelector(blocks))) {
         if (inline.length) yield { values: [inline.join(' ')] };
         inline = [];
         yield* content(child);
@@ -84,7 +88,14 @@ const reportPdf = (() => {
     let cursor = height - margin;
 
     const printable = text => [...text].every(character => supported.has(character.codePointAt(0)));
-    for (const { values, weights, bold = false, size = 10, gap = 3 } of rows) {
+    for (const { values, weights, logo, bold = false, size = 10, gap = 3 } of rows) {
+      if (logo) {
+        const image = await pdf.embedJpg(logo);
+        const dimensions = image.scale(Math.min(1,160/image.width,66/image.height));
+        page.drawImage(image,{x:margin,y:cursor-dimensions.height,...dimensions});
+        cursor-=dimensions.height+10;
+        continue;
+      }
       if (!values.some(Boolean)) continue;
       const font = bold ? strong : normal;
       const canvasFont = `${bold ? 'bold ' : ''}${size * 2}px Arial, sans-serif`;
@@ -138,7 +149,10 @@ const reportPdf = (() => {
   }
 
   async function makeFile(source, title) {
-    const rows = [{ values: [title], bold: true, size: 18, gap: 12 }, ...content(source)];
+    const sections = [...content(source)];
+    const logo = sections.find(row => row.logo);
+    const rows = [...(logo ? [logo] : []), { values: [title], bold: true, size: 18, gap: 12 },
+      ...sections.filter(row => !row.logo)];
     const pdf = await create(rows, title);
     const name = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Report') + '.pdf';
     return new File([pdf], name, {type:pdf.type});
