@@ -137,6 +137,24 @@ const reportPdf = (() => {
     return new Blob([await pdf.save()], { type: 'application/pdf' });
   }
 
+  async function makeFile(source, title) {
+    const rows = [{ values: [title], bold: true, size: 18, gap: 12 }, ...content(source)];
+    const pdf = await create(rows, title);
+    const name = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Report') + '.pdf';
+    return new File([pdf], name, {type:pdf.type});
+  }
+
+  function download(file) {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   async function save(source, title, button) {
     if (button.disabled) return;
     const label = button.textContent;
@@ -144,17 +162,9 @@ const reportPdf = (() => {
     button.disabled = true;
     button.textContent = 'Preparing PDF…';
     try {
-      const rows = [{ values: [title], bold: true, size: 18, gap: 12 }, ...content(source)];
-      const pdf = await create(rows, title);
+      const file = await makeFile(source, title);
       if (currentUser !== viewer || !button.isConnected) return;
-      const url = URL.createObjectURL(pdf);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Report') + '.pdf';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      download(file);
     } catch {
       if (currentUser === viewer && button.isConnected) showToast('Could not save the PDF. Try again.');
     } finally {
@@ -163,5 +173,5 @@ const reportPdf = (() => {
     }
   }
 
-  return { save };
+  return { save, makeFile, download };
 })();
