@@ -2920,7 +2920,7 @@ const fleetDispatchApp = (() => {
 
   function watch(scope) {
     if (!progressEnabled) return;
-    if (!siteSplitView.isPane && typeof scope.client.channel === 'function') {
+    if (typeof scope.client.channel === 'function') {
       const target = { schema: 'public', table: loadTable, filter: 'fleet_id=eq.' + scope.fleetId };
       const applied = event => {
         if (state !== scope || !event.new?.id) return;
@@ -2936,7 +2936,7 @@ const fleetDispatchApp = (() => {
         const current = getLoad(progressView?.id());
         if (current && scope.loadContacts?.key !== loadContactKey(current)) void readLoadContacts(current);
       };
-      scope.channel = scope.client.channel('dispatch-loads-' + scope.fleetId)
+      scope.channel = scope.client.channel('dispatch-loads-' + scope.fleetId + (siteSplitView.isPane ? '-split' : ''))
         .on('postgres_changes', { ...target, event: 'UPDATE' }, applied)
         .on('postgres_changes', { ...target, event: 'INSERT' }, applied)
         .subscribe();

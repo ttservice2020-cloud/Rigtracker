@@ -11,6 +11,10 @@ const messageRealtime = (() => {
     scope.timer = setTimeout(() => void refresh(scope), 100);
   }
 
+  function refreshMessage(event) {
+    return event === 'office_message' ? fleetOfficeCommunications.messageArrived() : companyMessaging.messageArrived();
+  }
+
   async function refresh(scope) {
     scope.timer = null;
     if (!active(scope) || document.hidden) return;
@@ -18,8 +22,10 @@ const messageRealtime = (() => {
     scope.pending.clear();
     scope.refreshing = true;
     try {
-      await Promise.allSettled(pending.map(event => event === 'office_message'
-        ? fleetOfficeCommunications.messageArrived() : companyMessaging.messageArrived()));
+      await Promise.allSettled(pending.map(event => {
+        siteSplitView.relayMessage(event);
+        return refreshMessage(event);
+      }));
     } finally {
       scope.refreshing = false;
       schedule(scope);
@@ -41,7 +47,7 @@ const messageRealtime = (() => {
   }
 
   async function start(user) {
-    if (!user || !supabaseClient?.channel || connection?.userId === user.id) return;
+    if (siteSplitView.isPane || !user || !supabaseClient?.channel || connection?.userId === user.id) return;
     stop();
     const scope = { userId:user.id, pending:new Set(), nextCheck:new Map() };
     connection = scope;
@@ -79,6 +85,15 @@ const messageRealtime = (() => {
     if (connection) schedule(connection);
     else void start(currentUser);
   });
+
+  if (siteSplitView.isPane) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== location.origin || document.hidden || !currentUser) return;
+      if (event.data?.kind === 'rigtracker-split-message' && events.includes(event.data.event)) {
+        void refreshMessage(event.data.event).catch(() => {});
+      }
+    });
+  }
 
   return { start, stop, shouldPoll };
 })();

@@ -87,6 +87,11 @@ const siteSplitView = (() => {
     return { client: supabaseClient, user: currentUser, preview: previewLab.isFrame, startInMessages };
   };
 
+  function relayMessage(event) {
+    if (!frame?.contentDocument) return;
+    frame.contentWindow.postMessage({ kind: 'rigtracker-split-message', event }, location.origin);
+  }
+
   if (isPane) {
     document.documentElement.dataset.siteSplitPane = '';
     window.stopSiteSplitPane = () => {
@@ -119,5 +124,5 @@ const siteSplitView = (() => {
     resize(next, true);
   });
 
-  return { context, isPane, close, sync };
+  return { context, isPane, close, sync, relayMessage };
 })();
