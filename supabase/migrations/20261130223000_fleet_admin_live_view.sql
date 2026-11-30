@@ -34,6 +34,12 @@ begin
   end if;
 
   if action in ('ready', 'publish', 'pause') then
+    if not exists (
+      select 1 from auth.users u where u.id = actor
+        and u.raw_app_meta_data->>'account_type' = 'fleet_employee'
+    ) then
+      return 'false'::jsonb;
+    end if;
     if action = 'ready' then
       delete from fleet_internal.live_view_sessions s
         where s.employee_user_id = actor and s.expires_at <= statement_timestamp();
@@ -71,6 +77,7 @@ begin
   end if;
 
   select e.user_id into target from public.fleet_employees e
+    join auth.users u on u.id = e.user_id and u.raw_app_meta_data->>'account_type' = 'fleet_employee'
     where e.fleet_id = fleet and e.employee_id = employee_number and not e.password_required
       and not exists (select 1 from fleet_internal.employee_access_restrictions r where r.user_id = e.user_id);
   if target is null then
