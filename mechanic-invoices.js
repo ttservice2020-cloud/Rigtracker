@@ -8,6 +8,7 @@ const mechanicInvoices = (() => {
   const preview = byId('mechanicInvoicePreview');
   const saveButton = byId('mechanicInvoiceSave');
   const emailButton = byId('mechanicInvoiceEmailButton');
+  const recordButton = byId('mechanicInvoiceRecord');
   const addButton = byId('mechanicInvoiceAdd');
   const money = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD' });
   let invoice;
@@ -31,7 +32,7 @@ const mechanicInvoices = (() => {
     invoice = null;
     output.classList.add('hidden');
     preview.replaceChildren();
-    saveButton.disabled = emailButton.disabled = true;
+    saveButton.disabled = emailButton.disabled = recordButton.disabled = true;
     status.textContent = '';
   }
 
@@ -102,14 +103,18 @@ const mechanicInvoices = (() => {
       ...(fields.due?[node('p','Due date: '+fields.due)]:[]),table,node('h3','Total due: '+total),
       ...(fields.notes?[node('p',fields.notes)]:[]));
     output.classList.remove('hidden');
-    const prepared = {email:fields.email,subject:'Invoice '+fields.number,body:'Please see the attached invoice.'};
+    const prepared = {email:fields.email,subject:'Invoice '+fields.number,body:'Please see the attached invoice.', data:{...fields,lines}};
     invoice = prepared;
     status.textContent = 'Preparing PDF…';
     try {
+      const header = await mechanicWorkspace.brand();
+      if (currentUser !== user || invoice !== prepared) return;
+      const branding = mechanicWorkspace.documentHeader(header);
+      preview.prepend(branding);
       prepared.file = await reportPdf.makeFile(preview,prepared.subject);
       if (currentUser !== user || invoice !== prepared) return;
       status.textContent = prepared.email ? '' : 'Enter a customer email to open an addressed email draft.';
-      saveButton.disabled = false;
+      saveButton.disabled = recordButton.disabled = false;
       emailButton.disabled = !prepared.email;
     } catch {
       if (currentUser === user && invoice === prepared) status.textContent = 'Could not prepare the invoice PDF. Please try again.';
@@ -118,6 +123,17 @@ const mechanicInvoices = (() => {
 
   saveButton.addEventListener('click', () => {
     if (invoice?.file) reportPdf.download(invoice.file);
+  });
+  recordButton.addEventListener('click', async () => {
+    const prepared=invoice, user=currentUser;
+    if (!prepared?.file || recordButton.disabled) return;
+    recordButton.disabled=true;
+    try {
+      await mechanicWorkspace.saveInvoice(prepared.data);
+      if (invoice===prepared && currentUser===user) status.textContent='Invoice saved to Records.';
+    } catch (error) {
+      if (invoice===prepared && currentUser===user) { status.textContent=error.message||'Could not save the invoice.';recordButton.disabled=false; }
+    }
   });
   emailButton.addEventListener('click', () => {
     if (!invoice?.file || !invoice.email) return;
