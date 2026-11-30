@@ -482,7 +482,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <span class="truck-emblem truck" aria-hidden="true"></span>
   <span>RigTracker Pro</span>
  </div>
- <div class="top-actions"><span id="accountLabel">Owner Op</span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button type="button" onclick="signOut({remindClock:true})">Sign Out</button></div>
+ <div class="top-actions"><span id="accountLabel">Owner Op</span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" onclick="signOut({remindClock:true})">Sign Out</button></div>
 </header>
 <div class="hidden no-print" id="fleetAdminTop">
  <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
@@ -1630,10 +1630,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <section class="panel hidden" id="driverWorkflowDetail" aria-labelledby="driverLoadHeading"></section>
   </section>
   <section id="rigTrackerPasswordPage" class="page fleet-account-page">
-   <div class="page-head"><h1>Set Your Password</h1></div>
+   <div class="page-head"><button type="button" class="back hidden" id="rigTrackerPasswordBack" onclick="cancelAccountSettingsPassword()">← Back to Account Settings</button><h1 id="rigTrackerPasswordTitle">Set Your Password</h1></div>
    <form class="panel" id="rigTrackerPasswordForm" onsubmit="saveRigTrackerPassword(event)">
     <div class="form-grid fleet-account-fields">
-     <div class="field" id="rigTrackerCurrentPasswordField"><label for="rigTrackerCurrentPassword">Temporary password</label><input id="rigTrackerCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" required></div>
+     <div class="field" id="rigTrackerCurrentPasswordField"><label for="rigTrackerCurrentPassword" id="rigTrackerCurrentPasswordLabel">Temporary password</label><input id="rigTrackerCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" required></div>
      <div class="field"><label for="rigTrackerNewPassword">New password</label><input id="rigTrackerNewPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
      <div class="field"><label for="rigTrackerConfirmPassword">Confirm new password</label><input id="rigTrackerConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></div>
     </div>
@@ -2186,6 +2186,37 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  </section>
 </section>
 </main>
+<dialog class="office-profile-dialog" id="accountSettingsDialog" aria-labelledby="accountSettingsTitle">
+ <h2 id="accountSettingsTitle">Account Settings</h2>
+ <p id="accountSettingsRole"></p>
+ <p id="accountSettingsLogin"></p>
+ <div class="dispatch-actions">
+  <button type="button" class="outline" id="accountSettingsPasswordButton" onclick="changeAccountSettingsPassword()">Change password</button>
+  <form method="dialog"><button type="submit" class="outline">Close</button></form>
+ </div>
+ <details class="hidden" id="accountDeleteSettings">
+  <summary>Delete my account</summary>
+  <p>Your account will be paused for 14 days. Sign in during that time to reactivate it. After 14 days, your sign-in access is permanently deleted. Fleet load and payroll records are retained.</p>
+  <p id="fleetAdminDeletionNotice" class="hidden">Deleting your Fleet Admin account also removes your access to manage the fleet.</p>
+  <form id="accountDeleteForm" onsubmit="scheduleAccountDeletion(event)">
+   <div class="form-grid fleet-account-fields">
+    <div class="field"><label for="accountDeletePassword">Current password</label><input id="accountDeletePassword" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="accountDeleteConfirmation">Type DELETE to confirm</label><input id="accountDeleteConfirmation" name="confirmation" autocomplete="off" pattern="DELETE" required></div>
+   </div>
+   <p id="accountDeleteStatus" role="status"></p>
+   <button class="outline" type="submit">Schedule account deletion</button>
+  </form>
+ </details>
+</dialog>
+<dialog class="office-profile-dialog" id="accountReactivationDialog" aria-labelledby="accountReactivationTitle">
+ <h2 id="accountReactivationTitle">Account pending deletion</h2>
+ <p id="accountReactivationDeadline"></p>
+ <p id="accountReactivationStatus" role="status"></p>
+ <div class="dispatch-actions">
+  <button type="button" class="primary-btn" id="reactivateAccount" onclick="resolveAccountDeletion(true)">Reactivate account</button>
+  <button type="button" class="outline" id="accountStaySignedOut" onclick="resolveAccountDeletion(false)">Sign out</button>
+ </div>
+</dialog>
 <dialog class="office-profile-dialog" id="fleetOnlineEmployees" aria-labelledby="fleetOnlineEmployeesTitle">
  <div class="office-profile-heading"><div><h2 id="fleetOnlineEmployeesTitle">Online Employees</h2></div><button class="outline" id="fleetOnlineClose" type="button">Close</button></div>
  <p id="fleetOnlineStatus" class="muted" role="status"></p>
@@ -2500,7 +2531,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch-preview-lab-v2.js"></script>
-<script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1"></script>
+<script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1-account-settings-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
  <div id="annualDotDialogContent"></div>
@@ -2582,6 +2613,7 @@ function showPage(id){
  if(id!=='settlementPage' && editingSettlement)resetSettlementForm();
  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
  const page=document.getElementById(id);if(page)page.classList.add('active');
+ document.getElementById('accountSettingsButton').disabled=id==='rigTrackerPasswordPage';
  closeFleetAdminMenus();
  syncFleetAdminNav(id);
  fleetDispatchApp.pageChanged();
@@ -2614,6 +2646,105 @@ let employeePresenceWrite=null;
 let fleetOnlineRequest=null;
 let authBusy=false;
 let signingOut=false;
+
+function openAccountSettings(){
+ if(!currentUser||signingOut||document.getElementById('rigTrackerPasswordPage').classList.contains('active'))return;
+ const role=accountTypeFor(currentUser);
+ document.getElementById('accountSettingsPasswordButton').classList.toggle('hidden',previewLab.isFrame);
+ const email=currentUser.email||'';
+ document.getElementById('accountSettingsRole').textContent=accountLabels[role];
+ document.getElementById('accountSettingsLogin').textContent=role==='employee'?email.replace(/@fleet-login\.rigtrackerpro\.com$/i,''):email;
+ const deletion=document.getElementById('accountDeleteSettings');
+ deletion.classList.toggle('hidden',!canManageOwnAccountDeletion(currentUser));
+ document.getElementById('fleetAdminDeletionNotice').classList.toggle('hidden',role!=='fleet');
+ deletion.open=false;
+ document.getElementById('accountSettingsDialog').showModal();
+}
+function changeAccountSettingsPassword(){
+ document.getElementById('accountSettingsDialog').close();
+ openRigTrackerPasswordChange(true,{fromSettings:true});
+}
+
+document.getElementById('accountSettingsDialog').addEventListener('close',()=>{
+ document.getElementById('accountDeleteForm').reset();
+ document.getElementById('accountDeleteStatus').textContent='';
+});
+function canManageOwnAccountDeletion(user){
+ return Boolean(user?.email&&!previewLab.isFrame&&accountTypeFor(user)!=='employee'
+  &&!/@fleet-login\.rigtrackerpro\.com$/i.test(user.email));
+}
+async function accountDeletion(action,fields={}){
+ const {data,error}=await supabaseClient.functions.invoke('delete-account',{body:{action,...fields}});
+ if(error){
+  const detail=await error.context?.json?.().catch(()=>null);
+  throw new Error(detail?.message||'Account deletion settings are temporarily unavailable. Try again.');
+ }
+ return data;
+}
+let pendingDeletionUser=null;
+const accountReactivationDialog=document.getElementById('accountReactivationDialog');
+accountReactivationDialog.addEventListener('cancel',event=>event.preventDefault());
+function showAccountDeletionDeadline(user,state){
+ pendingDeletionUser=user;
+ document.getElementById('accountReactivationDeadline').textContent=state.canReactivate
+  ?'Reactivate before '+new Date(state.deleteAfter).toLocaleString(undefined,{dateStyle:'long',timeStyle:'short'})+'.'
+  :'The 14-day reactivation period has ended.';
+ document.getElementById('reactivateAccount').classList.toggle('hidden',!state.canReactivate);
+ if(!accountReactivationDialog.open)accountReactivationDialog.showModal();
+}
+async function resolveAccountDeletion(reactivate){
+ const user=pendingDeletionUser;
+ const button=document.getElementById('reactivateAccount');
+ const signOutButton=document.getElementById('accountStaySignedOut');
+ const status=document.getElementById('accountReactivationStatus');
+ if(!user||button.disabled)return;
+ button.disabled=true;
+ signOutButton.disabled=true;
+ status.textContent='';
+ try{
+  if(reactivate){
+   const state=await accountDeletion('reactivate');
+   if(state.deleteAfter){
+    showAccountDeletionDeadline(user,state);
+    return;
+   }
+  }else{
+   const {error}=await supabaseClient.auth.signOut({scope:'local'});
+   if(error)throw error;
+  }
+  pendingDeletionUser=null;
+  accountReactivationDialog.close();
+  if(reactivate)await openSignedInApp(user);
+ }catch(error){
+  if(accountReactivationDialog.open)status.textContent=error.message;
+  else showToast(error.message);
+ }finally{
+  button.disabled=false;
+  signOutButton.disabled=false;
+ }
+}
+async function scheduleAccountDeletion(event){
+ event.preventDefault();
+ const form=event.currentTarget;
+ const button=form.querySelector('button[type="submit"]');
+ if(!canManageOwnAccountDeletion(currentUser)||button.disabled)return;
+ const status=document.getElementById('accountDeleteStatus');
+ const {password,confirmation}=Object.fromEntries(new FormData(form));
+ if(!password||confirmation!=='DELETE')return;
+ form.elements.namedItem('password').value='';
+ button.disabled=true;
+ status.textContent='Scheduling account deletion…';
+ try{
+  const state=await accountDeletion('schedule',{password,confirmation});
+  if(!state?.deleteAfter)throw new Error('Could not confirm that account deletion was scheduled.');
+  await signOut({local:true});
+  if(!currentUser)showToast('Account deletion scheduled. Sign in within 14 days to reactivate.');
+ }catch(error){
+  status.textContent=error.message||'Could not delete your account.';
+ }finally{
+  button.disabled=false;
+ }
+}
 
 function updateAuthForm(){
  const employee=selectedRole==='employee';
@@ -2723,6 +2854,13 @@ async function openSignedInApp(user){
   showToast('Select '+accountLabels[accountType]+' to sign in to this account.');
   return;
  }
+ if(canManageOwnAccountDeletion(user)){
+  const state=await accountDeletion('status');
+  if(state?.deleteAfter){
+   showAccountDeletionDeadline(user,state);
+   return;
+  }
+ }
  if(['employee','company'].includes(accountType)&&await employeeAccess.openIfRestricted(user))return;
  currentUser=user;
  document.getElementById('authScreen').classList.add('hidden');
@@ -2770,6 +2908,7 @@ async function signOut({remindClock=false,local=false}={}){
   if(result.error)throw result.error;
   stopFleetPresenceTimer();
   currentUser=null;settlements=[];stays=[];
+  document.getElementById('accountSettingsDialog').close();
   closeFleetAdminMenus();
   syncFleetAdminNav();
   messageRealtime.stop();
