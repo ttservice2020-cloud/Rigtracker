@@ -303,8 +303,14 @@ function showMechanicProfileView(view){
  mechanicMyProfileTab.setAttribute('aria-pressed',String(view==='profile'));
 }
 
-mechanicDashboardTab?.addEventListener('click',()=>showMechanicProfileView('dashboard'));
-mechanicMyProfileTab?.addEventListener('click',()=>showMechanicProfileView('profile'));
+function openMechanicProfileView(view){
+ if(accountTypeFor(currentUser)!=='mechanic')return;
+ showMechanicProfileView(view);
+ showPage('rigTrackerProfilePage');
+}
+
+mechanicDashboardTab?.addEventListener('click',()=>openMechanicProfileView('dashboard'));
+mechanicMyProfileTab?.addEventListener('click',()=>openMechanicProfileView('profile'));
 
 async function openOwnRigTrackerProfile({openLoads=false}={}){
  const user=currentUser;
@@ -349,6 +355,7 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  }
  status.classList.add('hidden');
  details.classList.remove('hidden');
+ if(typeof syncEmployeeNav==='function')syncEmployeeNav();
  if(document.getElementById('ownerMechanicConnections')){
   const showMechanicLinks=role==='driver'||role==='mechanic';
   document.getElementById('ownerMechanicConnections').classList.toggle('hidden',!showMechanicLinks);

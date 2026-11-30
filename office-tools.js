@@ -52,6 +52,7 @@ const officeTools = (() => {
       group.classList.toggle('hidden', !group.querySelector('[data-office-tool]:not(.hidden)'));
     }
     visible('officeNoTools', Boolean(employee) && tabs.every(tab => tab.classList.contains('hidden')));
+    if (typeof syncDispatchSplitButtons === 'function') syncDispatchSplitButtons();
   }
 
   function paintClock() {
