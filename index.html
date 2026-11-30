@@ -491,7 +491,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <span class="truck-emblem truck" aria-hidden="true"></span>
   <span>RigTracker Pro</span>
  </div>
- <div class="top-actions"><span id="accountLabel">Owner Op</span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" onclick="signOut({remindClock:true})">Sign Out</button></div>
+ <div class="top-actions"><span id="accountLabel">Owner Op</span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="hidden" type="button" id="sharedMechanicDocumentsButton" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" onclick="signOut({remindClock:true})">Sign Out</button></div>
 </header>
 <div class="hidden no-print" id="fleetAdminTop">
  <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
@@ -1490,6 +1490,12 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <div class="dispatch-load-list" id="formerEmployeeRecords"></div>
   <button class="outline hidden" id="formerEmployeeMore" type="button">Load More</button>
  </section>
+ <section id="mechanicWorkspacePage" class="page fleet-account-page" aria-labelledby="mechanicWorkspaceTitle">
+  <div class="page-head"><div><button class="back" type="button" id="mechanicWorkspaceBack">← Back</button><h1 id="mechanicWorkspaceTitle">Work Orders</h1></div></div>
+  <nav id="mechanicWorkspaceNav" class="dispatch-actions" aria-label="Mechanic workspace"></nav>
+  <p id="mechanicWorkspaceStatus" role="status"></p>
+  <div id="mechanicWorkspaceBody"></div>
+ </section>
  <section id="mechanicInvoicePage" class="page fleet-account-page" aria-labelledby="mechanicInvoiceTitle">
   <div class="page-head"><div><button class="back" type="button" onclick="openOwnRigTrackerProfile()">← Back to Dashboard</button><h1 id="mechanicInvoiceTitle">New Invoice</h1></div></div>
   <form id="mechanicInvoiceForm" class="panel">
@@ -1521,6 +1527,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div id="mechanicInvoicePreview"></div>
    <div class="employee-setup-actions">
     <button class="outline" id="mechanicInvoiceSave" type="button" disabled>Download PDF</button>
+    <button class="outline" id="mechanicInvoiceRecord" type="button" disabled>Save to Records</button>
     <button class="primary-btn" id="mechanicInvoiceEmailButton" type="button" disabled>Email invoice</button>
    </div>
   </section>
@@ -1553,6 +1560,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
       <button class="outline" type="button" id="companyDriverMessagesButton" onclick="companyMessaging.open()">Messages</button>
      </div>
      <button class="outline hidden" id="mechanicMessagesButton" type="button" onclick="companyMessaging.open()">Messages</button>
+     <button class="outline hidden" id="mechanicWorkspaceButton" type="button" onclick="mechanicWorkspace.open()">Work Orders and Records</button>
      <button class="outline hidden" id="mechanicInvoiceButton" type="button" onclick="mechanicInvoices.open()">New Invoice</button>
      <button class="outline hidden" id="mechanicAnnualDotButton" type="button" onclick="annualDotInspections.openMechanic()">Annual DOT Inspections</button>
      <button class="outline" type="button" data-install-app>Install App</button>
@@ -2607,8 +2615,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-rules.js?v=4"></script>
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
-<script src="./report-pdf.js?v=mechanic-invoices-1"></script>
-<script src="./mechanic-invoices.js"></script>
+<script src="./report-pdf.js?v=mechanic-workspace-1"></script>
+<script src="./mechanic-workspace.js"></script>
+<script src="./mechanic-invoices.js?v=records-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=realtime-1"></script>
@@ -2924,6 +2933,8 @@ async function openSignedInApp(user){
  header.classList.remove('hidden');
  header.classList.toggle('fleet-header',accountType==='fleet');
  document.getElementById('accountLabel').textContent=accountLabels[accountType];
+ document.getElementById('mechanicWorkspaceButton').classList.toggle('hidden',accountType!=='mechanic');
+ document.getElementById('sharedMechanicDocumentsButton').classList.toggle('hidden',!['fleet','driver'].includes(accountType));
  if(passwordRecoveryRequested){
   openRigTrackerPasswordChange(false);
   return;
@@ -2991,6 +3002,7 @@ async function signOut({remindClock=false,local=false}={}){
   document.getElementById('fleetEmployeeRows').replaceChildren();
   resetLinkedProfileScreens();
   mechanicInvoices.reset();
+  mechanicWorkspace.reset();
   companyDriverTools.reset();
   companyMessaging.reset();
   driverLoadWorkflow.reset();
