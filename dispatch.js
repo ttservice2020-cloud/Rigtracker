@@ -1889,7 +1889,7 @@ const fleetDispatchApp = (() => {
         control.onclick = () => {
           if (edit !== currentEditor || currentUser !== user) return;
           previewLab.open(byId('previewLabDialog'), (profile, signal) =>
-            previewLab.launchProfile(supabaseClient.auth, profile, signal));
+            previewLab.launchProfile(supabaseClient.auth, profile, signal), supabaseClient.auth);
         };
         control.hidden = false;
       }).catch(() => {});

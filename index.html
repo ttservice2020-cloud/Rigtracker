@@ -14,9 +14,17 @@
 .preview-lab{width:min(64rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem)}
 .preview-lab-header{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;position:sticky;top:0;z-index:1;background:inherit;padding-block:.5rem}
 .preview-lab-header h2{margin:0 auto 0 0}
-.preview-lab-grid:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem;margin-block:1rem}
-.preview-lab-grid button{min-height:5rem;border:1px solid #344d6a;border-radius:.5rem;background:#0b1420;color:var(--white);font-weight:700}
-.preview-lab-screen iframe{display:block;width:100%;height:min(76dvh,52rem);border:0}
+.preview-lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.75rem;margin-block:1rem}
+.preview-lab-card{position:relative;min-width:0;border:1px solid #344d6a;border-radius:.5rem;background:#0b1420;overflow:hidden}
+.preview-lab-tile{display:flex;align-items:flex-end;position:absolute;inset:0;z-index:2;width:100%;border:0;background:linear-gradient(0deg,#05080d 0%,transparent 35%);color:var(--white);font-weight:700;padding:.7rem}
+.preview-lab-tile:focus-visible{outline-offset:-4px}
+.preview-lab-viewport{height:12rem;overflow:hidden}
+.preview-lab-viewport iframe{display:block;width:250%;height:250%;border:0;transform:scale(.4);transform-origin:top left;pointer-events:none}
+.preview-lab-viewport button{position:relative;z-index:3;margin:1rem}
+.preview-lab-has-selection{display:block}
+.preview-lab-has-selection .preview-lab-card:not(.preview-lab-expanded),.preview-lab-expanded .preview-lab-tile{display:none}
+.preview-lab-expanded .preview-lab-viewport{height:min(76dvh,52rem)}
+.preview-lab-expanded iframe{width:100%;height:100%;transform:none;pointer-events:auto}
 .preview-environment-label{position:sticky;top:0;z-index:20;padding:.35rem;text-align:center;background:#f4c66b;color:#15100b;font-weight:700}
 :root{--black:#05080d;--white:#f3f7fc;--muted:#a9bdd3;--accent:#2f8ff0;--accent-hover:#70b7ff}
 *{box-sizing:border-box}
@@ -2466,21 +2474,32 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <header class="preview-lab-header">
   <h2 id="previewLabTitle" data-preview-title>Preview Lab</h2>
   <button class="outline" type="button" data-preview-back hidden>Back to Profile Grid</button>
+  <button class="outline" type="button" data-preview-add hidden>Add Mock Account</button>
+  <a class="outline" data-preview-download hidden></a>
   <button class="outline" type="button" data-preview-close>Close Preview</button>
  </header>
+ <form class="panel" data-preview-create hidden>
+  <label>Display name <input name="label" required maxlength="60" autocomplete="off"></label>
+  <label>Role <select name="role">
+   <option value="driver">Owner Op</option><option value="company-driver">Company Driver</option>
+   <option value="mechanic">Mechanic</option><option value="dispatcher">Dispatch</option>
+   <option value="payroll">Payroll</option><option value="load-processing">Load Processing</option>
+   <option value="hr">HR</option><option value="office">Office</option>
+  </select></label>
+  <button class="outline" type="submit">Create Mock Account</button>
+ </form>
  <div class="preview-lab-grid" data-preview-grid></div>
  <p role="status" data-preview-status></p>
- <div class="preview-lab-screen" data-preview-screen hidden></div>
 </dialog>
 
-<script src="./preview-lab.js?v=2"></script>
+<script src="./preview-lab.js?v=camera-wall-3"></script>
 <script src="./load-history-grid.js?v=1"></script>
 <script src="./dispatch-progress.js?v=load-period-filter-1"></script>
 <script src="./dispatch-rate-confirmation.js?v=load-processing-1"></script>
 <script src="./dispatch-route-miles.js?v=1"></script>
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
-<script src="./dispatch.js?v=preview-lab-1"></script>
+<script src="./dispatch.js?v=preview-lab-2"></script>
 <script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
