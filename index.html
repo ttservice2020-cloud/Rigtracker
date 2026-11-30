@@ -420,6 +420,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .employee-create>form{padding:14px}
 #fleetManagement>section.panel{margin-top:8px}
 #fleetEmployeeTable table{min-width:0}
+#fleetLiveViewDialog{width:min(680px,calc(100% - 32px));max-height:calc(100dvh - 32px)}
+#fleetLiveViewFrame dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 16px}
+#fleetLiveViewFrame dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .office-employee-card-actions{display:flex;flex-wrap:wrap;gap:6px}
 .office-employee-card-signature{margin:12px 0}
 .office-employee-card-signature img{display:block;width:auto;max-width:100%;max-height:108px;margin:8px 0;border:1px solid #344d6a;border-radius:8px;background:white}
@@ -2239,6 +2242,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   </section>
   <section id="fleetEmployeePage" class="page fleet-account-page">
   <div class="page-head"><div><h1>Office Dashboard</h1><p class="muted" id="employeeAccountSummary" role="status">Loading your profile…</p></div></div>
+  <p class="muted">Fleet Admins can view your current Rig Tracker page and see unsaved Dispatch load entries live for training and support.</p>
   <div id="officeDashboardTools" class="hidden fleet-tools">
    <section class="fleet-tools-group" data-office-group>
     <h2>Operations</h2>
@@ -2700,8 +2704,15 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-app.js?v=preview-lab-1"></script>
 <script src="./driver-notifications.js?v=preview-lab-1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
+<dialog id="fleetLiveViewDialog" aria-labelledby="fleetLiveViewTitle">
+  <h2 id="fleetLiveViewTitle">Live View</h2>
+  <p id="fleetLiveViewStatus" role="status"></p>
+  <section id="fleetLiveViewFrame" aria-label="Employee’s Rig Tracker activity"></section>
+  <form method="dialog"><button class="outline" type="submit">Close</button></form>
+</dialog>
 <script src="./employee-card.js?v=1"></script>
-<script src="./office-tools.js?v=office-identity-1"></script>
+<script src="./fleet-live-view.js?v=1"></script>
+<script src="./office-tools.js?v=fleet-live-view-1"></script>
 <script src="./employee-access.js?v=1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=salary-stubs-1"></script>
@@ -3170,6 +3181,7 @@ async function openSignedInApp(user){
 async function signOut({remindClock=false,local=false}={}){
  if(signingOut)return;
  signingOut=true;
+ fleetLiveView.close();
  try{
   const former=employeeAccess.isViewing();
   if(remindClock&&!former)await authClockReminder.offer(currentUser,'clock_out');
