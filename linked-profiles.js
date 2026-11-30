@@ -350,14 +350,27 @@ async function saveOwnRigTrackerProfile(event){
  }finally{button.disabled=false}
 }
 
-function openRigTrackerPasswordChange(useTemporaryPassword){
+let accountSettingsReturnPage;
+function openRigTrackerPasswordChange(requireCurrentPassword,{fromSettings=false}={}){
  const form=document.getElementById('rigTrackerPasswordForm');
  const input=form.elements.namedItem('currentPassword');
  form.reset();
- input.disabled=!useTemporaryPassword;
- input.required=useTemporaryPassword;
- document.getElementById('rigTrackerCurrentPasswordField').classList.toggle('hidden',!useTemporaryPassword);
+ accountSettingsReturnPage=fromSettings?document.querySelector('.page.active')?.id:null;
+ document.getElementById('rigTrackerPasswordBack').classList.toggle('hidden',!accountSettingsReturnPage);
+ document.getElementById('rigTrackerPasswordTitle').textContent=fromSettings?'Change Your Password':'Set Your Password';
+ document.getElementById('rigTrackerCurrentPasswordLabel').textContent=fromSettings?'Current password':'Temporary password';
+ input.disabled=!requireCurrentPassword;
+ input.required=requireCurrentPassword;
+ document.getElementById('rigTrackerCurrentPasswordField').classList.toggle('hidden',!requireCurrentPassword);
  showPage('rigTrackerPasswordPage');
+}
+
+function cancelAccountSettingsPassword(){
+ if(!accountSettingsReturnPage||document.querySelector('#rigTrackerPasswordForm button[type="submit"]').disabled)return;
+ document.getElementById('rigTrackerPasswordForm').reset();
+ showPage(accountSettingsReturnPage);
+ accountSettingsReturnPage=null;
+ openAccountSettings();
 }
 
 async function saveRigTrackerPassword(event){
@@ -370,7 +383,7 @@ async function saveRigTrackerPassword(event){
  const password=values.get('password');
  const currentPassword=values.get('currentPassword');
  if(password!==values.get('confirmPassword')){showToast('The new passwords do not match.');return}
- if(password===currentPassword){showToast('Choose a password different from the temporary password.');return}
+ if(password===currentPassword){showToast('Choose a password different from your current password.');return}
  if(!meetsPasswordRequirements(password)){
   showToast(passwordRequirements);
   return;
