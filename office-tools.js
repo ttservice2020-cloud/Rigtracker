@@ -230,6 +230,14 @@ const officeTools = (() => {
       controls.append(control);
     }
     if (accountTypeFor(currentUser) === 'fleet') {
+      if (row.can_edit && !access?.state && !row.password_required) {
+        const view = document.createElement('button');
+        view.className = 'outline';
+        view.type = 'button';
+        view.textContent = 'Live View';
+        view.addEventListener('click', () => fleetLiveView.open(fleet, row.employee_id, displayName(row)));
+        controls.append(view);
+      }
       const control = document.createElement('button');
       control.className = 'outline';
       control.type = 'button';
