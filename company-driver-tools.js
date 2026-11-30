@@ -1375,8 +1375,8 @@ const companyDriverTools = (() => {
           window.addEventListener('afterprint',() => { breakdown.open = false; },{once:true});
         }
         window.print();
-      }), button('Save PDF', event => reportPdf.save(preview,
-        'Settlement ' + settlement.settlement_number, event.currentTarget))] : [])
+      }), button('Save PDF', control => reportPdf.save(preview,
+        'Settlement ' + settlement.settlement_number, control))] : [])
     );
     if (taxContext) void payrollTaxPreview.showSettlementYtd(yearToDate,taxContext);
     preview.classList.remove('hidden');
