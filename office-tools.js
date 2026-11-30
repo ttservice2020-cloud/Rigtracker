@@ -52,6 +52,7 @@ const officeTools = (() => {
       group.classList.toggle('hidden', !group.querySelector('[data-office-tool]:not(.hidden)'));
     }
     visible('officeNoTools', Boolean(employee) && tabs.every(tab => tab.classList.contains('hidden')));
+    if (typeof syncEmployeeNav === 'function') syncEmployeeNav();
     if (typeof syncDispatchSplitButtons === 'function') syncDispatchSplitButtons();
   }
 
@@ -143,8 +144,14 @@ const officeTools = (() => {
 
   function setEmployee(profile) {
     employee = { ...profile, office_permissions: profile.office_permissions || [] };
-    byId('employeeAccountSummary').textContent = profile.fleet_id + '-' + profile.employee_id
-      + (profile.office_role ? ' · ' + profile.office_role : '');
+    const identity = byId('officeEmployeeIdentity');
+    const employeeId = profile.fleet_id + '-' + profile.employee_id;
+    const name = [profile.first_name,profile.last_name].filter(Boolean).join(' ');
+    if (identity) {
+      identity.textContent = name ? name + ' · ' + employeeId : employeeId;
+      identity.classList.remove('hidden');
+    }
+    visible('employeeAccountSummary', false);
     visible('officeDashboardTools', true);
     renderTools();
     paintClock();
@@ -153,7 +160,7 @@ const officeTools = (() => {
 
   function readEmployee(user) {
     return supabaseClient.from('fleet_employees')
-      .select('fleet_id,employee_id,office_role,office_is_official,office_can_manage_profiles,office_can_edit_employee_cards,office_can_link_profiles,office_can_manage_fuel_settings,office_permissions,password_required')
+      .select('fleet_id,employee_id,first_name,last_name,office_role,office_is_official,office_can_manage_profiles,office_can_edit_employee_cards,office_can_link_profiles,office_can_manage_fuel_settings,office_permissions,password_required')
       .eq('user_id',user.id).maybeSingle();
   }
 
@@ -622,6 +629,11 @@ const officeTools = (() => {
     clockWrite = null;
     officeShift = null;
     byId('officeClockWidget').classList.add('hidden');
+    const identity = byId('officeEmployeeIdentity');
+    if (identity) {
+      identity.textContent = '';
+      identity.classList.add('hidden');
+    }
     if (dialog.open) dialog.close();
     employeeCards.reset();
     passwordForm.reset();
