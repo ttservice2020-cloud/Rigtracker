@@ -366,6 +366,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  .fleet-tool{padding:10px;font-size:14px}
 }
 .fleet-account-fields{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px}
+#rigTrackerProfileDetails[data-mechanic-view="dashboard"] > #ownRigTrackerProfileForm,
+#rigTrackerProfileDetails[data-mechanic-view="profile"] > :not(#mechanicProfileNavigation, #ownRigTrackerProfileForm){display:none}
 .fleet-employee-id-control{display:flex;flex-wrap:wrap;gap:8px}
 .fleet-employee-id-control input{flex:1 1 8rem;min-width:0}
 .fleet-employee-id-control button{flex:none}
@@ -1548,6 +1550,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    </div></div>
    <div id="rigTrackerProfileStatus" class="panel" role="status"></div>
    <div class="hidden" id="rigTrackerProfileDetails">
+    <nav class="employee-setup-actions hidden" id="mechanicProfileNavigation" aria-label="Mechanic dashboard">
+     <button class="outline" type="button" id="mechanicDashboardTab" aria-pressed="true">Dashboard</button>
+     <button class="outline" type="button" id="mechanicMyProfileTab" aria-pressed="false" aria-controls="ownRigTrackerProfileForm">My Profile</button>
+    </nav>
     <div class="employee-setup-actions">
      <button class="primary-btn hidden" id="profileDriverLoadsButton" type="button" onclick="driverLoadWorkflow.open()">Loads</button>
      <button class="outline hidden" type="button" id="ownDriverDocumentsButton" onclick="companyDriverTools.openDocuments()">Documents</button>
@@ -2593,7 +2599,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch-preview-lab-v2.js"></script>
-<script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1-account-settings-1-mechanic-links"></script>
+<script src="./linked-profiles.js?v=mechanic-profile-tab-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
  <div id="annualDotDialogContent"></div>
