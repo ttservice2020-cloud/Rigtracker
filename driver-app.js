@@ -125,7 +125,7 @@ const rigTrackerApp = (() => {
   });
   window.addEventListener('appinstalled', () => { installPrompt = null; });
   document.querySelectorAll('[data-install-app]').forEach(button => button.addEventListener('click', () => void install()));
-  if ('serviceWorker' in navigator && !previewLab.isFrame) {
+  if ('serviceWorker' in navigator && !previewLab.isFrame && !siteSplitView.isPane) {
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error => console.warn('App installation worker unavailable.', error));
   }
 

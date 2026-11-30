@@ -129,22 +129,38 @@ tbody tr:nth-child(odd){background:#0a111b}
 .actions-row{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:20px}
 .page{display:none}
 .page.active{display:block}
-#dispatchSplitDivider{display:none}
-#appScreen.dispatch-split{
- display:grid;grid-template-columns:minmax(0,var(--dispatch-split-size,56fr)) 12px minmax(0,var(--dispatch-messages-size,44fr));
- align-items:start;gap:8px
+main:has(> #appScreen.site-split){max-width:none;padding-inline:clamp(8px,1vw,20px)}
+#appTop:has(+ main > #appScreen.site-split){position:sticky;top:0;z-index:30;background:var(--black)}
+#appScreen.site-split{
+ display:grid;grid-template-columns:minmax(0,var(--split-primary,56fr)) 12px minmax(0,var(--split-secondary,44fr));
+ grid-template-areas:"primary divider companion";align-items:start;gap:8px
 }
-#appScreen.dispatch-split > :is(#fleetWorkspace,#companyMessagesPage){width:100%;min-width:0;max-width:none;overflow-x:auto}
-#appScreen.dispatch-split > #fleetWorkspace{grid-area:1/1}
-#appScreen.dispatch-split > #companyMessagesPage{grid-area:1/3}
-#appScreen.dispatch-split > #dispatchSplitDivider{
- display:block;grid-area:1/2;align-self:stretch;min-height:44px;
- border:1px solid #358ce0;border-radius:8px;background:#173a58;cursor:col-resize;touch-action:none
+#appScreen.site-split > .page.active{grid-area:primary;width:100%;min-width:0;max-width:none;margin-inline:0;overflow-x:auto}
+#siteSplitDivider{
+ grid-area:divider;align-self:stretch;min-height:44px;border:1px solid #358ce0;
+ border-radius:8px;background:#173a58;cursor:col-resize;touch-action:none
 }
-#dispatchSplitDivider:focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}
+#siteSplitDivider:focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}
+#siteSplitCompanion{
+ grid-area:companion;position:sticky;top:calc(var(--split-top,0px) + 8px);min-width:0;
+ border:1px solid #344d6a;border-radius:10px;overflow:hidden
+}
+#siteSplitFrame{display:block;width:100%;height:max(320px,calc(100dvh - var(--split-top,0px) - 32px));border:0}
+.site-split-pane-title{display:none}
+[data-site-split-pane] .site-split-pane-title{display:inline;font-size:14px;font-weight:700}
+[data-site-split-pane] #appHeader{height:auto;min-height:42px;padding:6px 12px}
+[data-site-split-pane] #appHeader :is(.brand,#accountLabel,#officeEmployeeIdentity,#officeClockWidget,#accountSettingsButton,#accountSignOutButton){display:none}
+[data-site-split-pane] #appTop{position:sticky;top:0;z-index:30;background:var(--black)}
+[data-site-split-pane] main{padding-inline:clamp(8px,2vw,20px)}
+@media(max-width:899px){
+ #appScreen.site-split{grid-template-columns:minmax(0,1fr);grid-template-areas:"primary" "companion"}
+ #appTop:has(+ main > #appScreen.site-split),#siteSplitCompanion{position:relative;top:auto}
+ #siteSplitDivider{display:none}
+ #siteSplitFrame{height:75dvh;min-height:320px}
+}
 @media print{
- #appScreen.dispatch-split{display:block}
- #appScreen.dispatch-split > #companyMessagesPage,#dispatchSplitDivider{display:none!important}
+ #appScreen.site-split{display:block}
+ #siteSplitCompanion,#siteSplitDivider{display:none!important}
 }
 .login-wrap{max-width:700px;margin:24px auto 60px}
 .login-hero{text-align:center;margin:14px auto 28px}
@@ -535,7 +551,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <span class="truck-emblem truck" aria-hidden="true"></span>
   <span>RigTracker Pro</span>
  </div>
- <div class="top-actions"><span id="accountLabel">Owner Op</span><span class="hidden" id="officeEmployeeIdentity"></span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="hidden" type="button" id="sharedMechanicDocumentsButton" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" onclick="signOut({remindClock:true})">Sign Out</button></div>
+ <span class="site-split-pane-title">Second pane</span>
+ <div class="top-actions"><span id="accountLabel">Owner Op</span><span class="hidden" id="officeEmployeeIdentity"></span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="hidden" type="button" id="sharedMechanicDocumentsButton" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button><button class="outline hidden no-print" id="siteSplitButton" type="button" aria-pressed="false" aria-controls="siteSplitCompanion">Split View</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" id="accountSignOutButton" onclick="signOut({remindClock:true})">Sign Out</button></div>
 </header>
 <div class="hidden no-print" id="fleetAdminTop">
  <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
@@ -555,7 +572,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <div class="fleet-admin-nav-row" id="fleetAdminNavRow">
    <button type="button" data-fleet-section="settings" onclick="showFleetSection('settings')">Fleet Settings</button>
    <button type="button" data-fleet-section="dispatch" onclick="showFleetSection('dispatch')">Dispatch</button>
-   <button class="hidden" type="button" data-dispatch-split-toggle aria-pressed="false" onclick="toggleDispatchSplit()">Split View</button>
    <button type="button" data-fleet-section="profiles" onclick="showFleetSection('profiles')">Employee Profiles</button>
    <details class="fleet-admin-menu no-print" id="fleetMessagingMenu">
     <summary>Messaging</summary>
@@ -588,7 +604,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <div class="fleet-admin-nav-row" id="employeeNavRow">
    <button class="hidden" id="officeDashboardNav" type="button" onclick="officeTools.openDashboard()">Dashboard</button>
    <button class="hidden" id="companyDriverDashboardNav" type="button" onclick="openOwnRigTrackerProfile()">Dashboard</button>
-   <button class="hidden" type="button" data-dispatch-split-toggle aria-pressed="false" onclick="toggleDispatchSplit()">Split View</button>
   </div>
  </nav>
 </div>
@@ -2112,8 +2127,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <button class="outline hidden" type="button" id="fleetBolMore">Load More</button>
    </div>
   </section>
-  <div id="dispatchSplitDivider" role="separator" aria-label="Resize Current Loads and Dispatch Messages"
-   aria-orientation="vertical" aria-controls="fleetWorkspace companyMessagesPage" aria-valuemin="30" aria-valuemax="70" aria-valuenow="56" tabindex="0"></div>
+  <div id="siteSplitDivider" role="separator" aria-label="Resize Split View"
+   aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="56" tabindex="0" hidden></div>
+  <div id="siteSplitCompanion" class="no-print" role="region" aria-label="Second pane" hidden></div>
   <section id="companyMessagesPage" class="page fleet-account-page">
    <div class="page-head">
     <div><button class="back" type="button" onclick="companyMessaging.back()">← Back</button><h1 id="companyMessagesTitle">Messages</h1></div>
@@ -2658,13 +2674,14 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </dialog>
 
 <script src="./preview-lab-wall-v3.js"></script>
+<script src="./site-split-view.js?v=1"></script>
 <script src="./load-history-grid.js?v=1"></script>
 <script src="./dispatch-progress.js?v=load-period-filter-1"></script>
 <script src="./dispatch-rate-confirmation.js?v=load-processing-1"></script>
 <script src="./dispatch-route-miles.js?v=1"></script>
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
-<script src="./dispatch-preview-lab-v2.js"></script>
+<script src="./dispatch-preview-lab-v2.js?v=site-split-1"></script>
 <script src="./linked-profiles.js?v=work-order-invoice-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
@@ -2701,7 +2718,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-workflow.js?v=load-info-order-1"></script>
 <script src="./fleet-admin-driver.js?v=1"></script>
 <script src="./company-safety.js?v=hazmat-1"></script>
-<script src="./driver-app.js?v=preview-lab-1"></script>
+<script src="./driver-app.js?v=site-split-1"></script>
 <script src="./driver-notifications.js?v=preview-lab-1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
 <dialog id="fleetLiveViewDialog" aria-labelledby="fleetLiveViewTitle">
@@ -2711,8 +2728,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <form method="dialog"><button class="outline" type="submit">Close</button></form>
 </dialog>
 <script src="./employee-card.js?v=1"></script>
-<script src="./fleet-live-view.js?v=1"></script>
-<script src="./office-tools.js?v=fleet-live-view-1"></script>
+<script src="./fleet-live-view.js?v=site-split-1"></script>
+<script src="./office-tools.js?v=site-split-1"></script>
 <script src="./employee-access.js?v=1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=salary-stubs-1"></script>
@@ -2725,9 +2742,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script>
 const SUPABASE_URL = 'https://pxxikzzfrcncwufpzdfp.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_7yQMjUtCtnHC6jgRF4ROLA_CmgsHaZo';
+const usingPreview = previewLab.isFrame || Boolean(siteSplitView.context?.preview);
 const previewConnection = previewLab.isFrame && window.supabase ? previewLab.connectPreview(window.supabase) : null;
-const supabaseClient = previewLab.isFrame ? previewConnection?.client :
- (window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
+const supabaseClient = siteSplitView.isPane ? siteSplitView.context?.client : (usingPreview ? previewConnection?.client :
+ (window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null));
 let currentUser = null;
 let selectedRole = 'driver';
 let signUpMode = false;
@@ -2753,19 +2771,14 @@ function closeModal(){document.getElementById('modal').classList.remove('open')}
 function showHelp(title,body){showModal(title,body)}
 function notAvailable(name){showToast(name+' is not available yet.')}
 function showPage(id){
- const alongsideDispatch=id==='companyMessagesPage'&&dispatchSplitHost.classList.contains('dispatch-split');
- if(!alongsideDispatch)closeDispatchSplit();
  if(id!=='settlementPage' && editingSettlement)resetSettlementForm();
- document.querySelectorAll('.page').forEach(p=>{
-  if(!alongsideDispatch||p.id!=='fleetWorkspace')p.classList.remove('active');
- });
+ document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
  const page=document.getElementById(id);if(page)page.classList.add('active');
  document.getElementById('accountSettingsButton').disabled=id==='rigTrackerPasswordPage';
  closeFleetAdminMenus();
- const navigationPage=alongsideDispatch?'fleetWorkspace':id;
- syncFleetAdminNav(navigationPage);
- syncEmployeeNav(navigationPage);
- syncDispatchSplitButtons(navigationPage);
+ syncFleetAdminNav(id);
+ syncEmployeeNav(id);
+ siteSplitView.sync(id);
  fleetDispatchApp.pageChanged();
  fleetBolPayments.pageChanged();
  rigTrackerApp.pageChanged(id,currentUser ? accountTypeFor(currentUser) : null);
@@ -2785,86 +2798,6 @@ function accountTypeFor(user){
  if(trustedType==='mechanic')return 'mechanic';
  return (trustedType||user?.user_metadata?.account_type)==='fleet'?'fleet':'driver';
 }
-const dispatchSplitHost=document.getElementById('appScreen');
-const dispatchSplitDivider=document.getElementById('dispatchSplitDivider');
-const dispatchSplitDesktop=window.matchMedia('(min-width: 1100px) and (pointer: fine)');
-const dispatchSplitButtons=[...document.querySelectorAll('[data-dispatch-split-toggle]')];
-let dispatchSplitSize=56;
-let dispatchSplitPointer=null;
-function canSplitDispatch(page){
- const role=accountTypeFor(currentUser);
- return Boolean(currentUser&&dispatchSplitDesktop.matches&&!rigTrackerApp.launchedAsApp()&&
-  page==='fleetWorkspace'&&fleetSection==='dispatch'&&(
-   role==='fleet'&&adminFleetId&&fleetLoadState==='ready'||
-   role==='employee'&&officeTools.has('dispatch')&&officeTools.messagesAllowed()
-  ));
-}
-function syncDispatchSplitButtons(page=document.querySelector('.page.active')?.id){
- const role=accountTypeFor(currentUser);
- const available=canSplitDispatch(page);
- if(!available)closeDispatchSplit();
- for(const button of dispatchSplitButtons){
-  const fleetButton=Boolean(button.closest('#fleetAdminTop'));
-  button.classList.toggle('hidden',!available||fleetButton!==(role==='fleet'));
-  button.setAttribute('aria-pressed',String(dispatchSplitHost.classList.contains('dispatch-split')));
- }
-}
-function dispatchSplitStorageKey(){
- return 'rigtracker-dispatch-split-size:'+currentUser?.id;
-}
-function setDispatchSplitSize(size,remember=false){
- dispatchSplitSize=Math.round(Math.max(30,Math.min(70,size)));
- dispatchSplitHost.style.setProperty('--dispatch-split-size',dispatchSplitSize+'fr');
- dispatchSplitHost.style.setProperty('--dispatch-messages-size',(100-dispatchSplitSize)+'fr');
- dispatchSplitDivider.setAttribute('aria-valuenow',String(dispatchSplitSize));
- if(remember){
-  try{localStorage.setItem(dispatchSplitStorageKey(),String(dispatchSplitSize))}catch{}
- }
-}
-function closeDispatchSplit(){
- if(!dispatchSplitHost.classList.contains('dispatch-split'))return;
- dispatchSplitHost.classList.remove('dispatch-split');
- document.getElementById('companyMessagesPage').classList.remove('active');
- dispatchSplitPointer=null;
-}
-function toggleDispatchSplit(){
- if(dispatchSplitHost.classList.contains('dispatch-split')){
-  closeDispatchSplit();
-  syncDispatchSplitButtons();
-  return;
- }
- const page=document.querySelector('.page.active')?.id;
- if(!canSplitDispatch(page))return;
- let savedSize=56;
- try{savedSize=Number(localStorage.getItem(dispatchSplitStorageKey()))||56}catch{}
- setDispatchSplitSize(savedSize);
- const currentLoads=document.getElementById('dispatch-tab-current');
- if(currentLoads.getAttribute('aria-selected')!=='true')currentLoads.click();
- dispatchSplitHost.classList.add('dispatch-split');
- void companyMessaging.open('fleet');
-}
-dispatchSplitDivider.addEventListener('pointerdown',event=>{
- if(!event.isPrimary||event.button!==0)return;
- dispatchSplitPointer={id:event.pointerId,x:event.clientX,size:dispatchSplitSize};
- dispatchSplitDivider.setPointerCapture(event.pointerId);
-});
-dispatchSplitDivider.addEventListener('pointermove',event=>{
- if(event.pointerId!==dispatchSplitPointer?.id)return;
- const width=dispatchSplitHost.clientWidth-28;
- if(width>0)setDispatchSplitSize(dispatchSplitPointer.size+(event.clientX-dispatchSplitPointer.x)*100/width);
-});
-dispatchSplitDivider.addEventListener('lostpointercapture',()=>{
- if(!dispatchSplitPointer)return;
- dispatchSplitPointer=null;
- setDispatchSplitSize(dispatchSplitSize,true);
-});
-dispatchSplitDivider.addEventListener('keydown',event=>{
- const next={ArrowLeft:dispatchSplitSize-2,ArrowRight:dispatchSplitSize+2,Home:30,End:70}[event.key];
- if(next===undefined)return;
- event.preventDefault();
- setDispatchSplitSize(next,true);
-});
-dispatchSplitDesktop.addEventListener('change',()=>syncDispatchSplitButtons());
 const employeeNavTop=document.getElementById('employeeTop');
 const employeeNavRow=document.getElementById('employeeNavRow');
 const officeNavTools=document.getElementById('officeDashboardTools');
@@ -2924,7 +2857,7 @@ let signingOut=false;
 function openAccountSettings(){
  if(!currentUser||signingOut||document.getElementById('rigTrackerPasswordPage').classList.contains('active'))return;
  const role=accountTypeFor(currentUser);
- document.getElementById('accountSettingsPasswordButton').classList.toggle('hidden',previewLab.isFrame);
+ document.getElementById('accountSettingsPasswordButton').classList.toggle('hidden',usingPreview);
  const email=currentUser.email||'';
  document.getElementById('accountSettingsRole').textContent=accountLabels[role];
  document.getElementById('accountSettingsLogin').textContent=role==='employee'?email.replace(/@fleet-login\.rigtrackerpro\.com$/i,''):email;
@@ -2953,7 +2886,7 @@ document.getElementById('accountSettingsDialog').addEventListener('close',()=>{
  document.getElementById('accountDeleteStatus').textContent='';
 });
 function canManageOwnAccountDeletion(user){
- return Boolean(user?.email&&!previewLab.isFrame&&accountTypeFor(user)!=='employee'
+ return Boolean(user?.email&&!usingPreview&&accountTypeFor(user)!=='employee'
   &&!/@fleet-login\.rigtrackerpro\.com$/i.test(user.email));
 }
 async function accountDeletion(action,fields={}){
@@ -3158,11 +3091,11 @@ async function openSignedInApp(user){
   openRigTrackerPasswordChange(false);
   return;
  }
- void messageRealtime.start(user);
+ if(!siteSplitView.isPane)void messageRealtime.start(user);
  if(accountType==='fleet'){
-  startFleetPresenceTimer(loadFleetOnlineCount,30000);
+  if(!siteSplitView.isPane)startFleetPresenceTimer(loadFleetOnlineCount,30000);
   showFleetSection('dashboard');
-  await loadFleetAdmin(true);
+  await loadFleetAdmin(!siteSplitView.isPane);
   if(currentUser===user)void fleetOfficeCommunications.refreshNotifications();
   return;
  }
@@ -3233,8 +3166,8 @@ async function signOut({remindClock=false,local=false}={}){
   resetFleetLinkForm();
   fleetBolPayments.reset();
   document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
-  closeDispatchSplit();
-  syncDispatchSplitButtons();
+  siteSplitView.close();
+  siteSplitView.sync();
   syncEmployeeNav();
   resetSettlementForm();
   document.getElementById('appHeader').classList.add('hidden');
@@ -3668,7 +3601,7 @@ const fleetTools={
  "activity":{"title":"Activity Log","status":"The fleet activity log is coming later."}
 };
 function renderFleetSections(){
- syncDispatchSplitButtons();
+ siteSplitView.sync();
  const office=accountTypeFor(currentUser)==='employee';
  const ownerFleet=ownerOpTools.managesFleet(adminFleetId);
  const dashboard=fleetSection==='dashboard';
@@ -4009,8 +3942,10 @@ async function loadEmployeeAccount(){
  summary.textContent=error||!data?'Could not load your employee profile. Contact your Fleet Admin.':'';
  if(data&&!error){
   officeTools.setEmployee(data);
-  startFleetPresenceTimer(markFleetEmployeeOnline,45000);
-  void markFleetEmployeeOnline();
+  if(!siteSplitView.isPane){
+   startFleetPresenceTimer(markFleetEmployeeOnline,45000);
+   void markFleetEmployeeOnline();
+  }
   companyDriverTools.refresh();
   void companyMessaging.refresh();
   void fleetOfficeCommunications.refreshNotifications();
@@ -4029,6 +3964,20 @@ document.getElementById('settleGross').addEventListener('input',calculateSettlem
 async function startApp(){
  setupYears();
  renderDeductionInputs();
+ if(siteSplitView.isPane){
+  if(!siteSplitView.context){
+   document.getElementById('authScreen').classList.add('hidden');
+   showToast('Could not open the second pane.');
+   return;
+  }
+  const {user,startInMessages}=siteSplitView.context;
+  chooseRole(accountTypeFor(user));
+  try{
+   await openSignedInApp(user);
+   if(currentUser===user&&startInMessages)companyMessaging.open('fleet');
+  }catch(error){showToast(error.message||'Could not open the second pane.')}
+  return;
+ }
  if(previewLab.isFrame){
   document.getElementById('authScreen').classList.add('hidden');
   const label=document.createElement('div');
@@ -4050,6 +3999,7 @@ async function startApp(){
   if(event==='SIGNED_OUT'){
    messageRealtime.stop();
    stopFleetPresenceTimer();
+   siteSplitView.close();
    if(!signingOut){
     sessionStorage.setItem('rigtracker_auth_notice','Your sign-in expired. Sign in again to continue.');
     window.location.reload();

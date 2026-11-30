@@ -44,6 +44,7 @@ const fleetLiveView = (() => {
   }
 
   async function publish() {
+    if (siteSplitView.isPane) return;
     const user = currentUser;
     if (!user || accountTypeFor(user) !== 'employee' || signingOut || !crypto.randomUUID) {
       publisher = undefined;

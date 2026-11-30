@@ -53,7 +53,6 @@ const officeTools = (() => {
     }
     visible('officeNoTools', Boolean(employee) && tabs.every(tab => tab.classList.contains('hidden')));
     if (typeof syncEmployeeNav === 'function') syncEmployeeNav();
-    if (typeof syncDispatchSplitButtons === 'function') syncDispatchSplitButtons();
   }
 
   function paintClock() {

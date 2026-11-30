@@ -2920,7 +2920,7 @@ const fleetDispatchApp = (() => {
 
   function watch(scope) {
     if (!progressEnabled) return;
-    if (typeof scope.client.channel === 'function') {
+    if (!siteSplitView.isPane && typeof scope.client.channel === 'function') {
       const target = { schema: 'public', table: loadTable, filter: 'fleet_id=eq.' + scope.fleetId };
       const applied = event => {
         if (state !== scope || !event.new?.id) return;
