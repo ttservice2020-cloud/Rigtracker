@@ -15,3 +15,7 @@ verify_jwt = false
 [functions.dispatch-address-zip]
 # The function verifies each bearer token and checks Dispatch access for the fleet.
 verify_jwt = false
+
+[functions.delete-account]
+# The function validates the bearer token and rechecks the account holder's password.
+verify_jwt = false
