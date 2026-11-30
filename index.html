@@ -254,8 +254,18 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 #employeeNavRow [data-office-tool]:hover{background:#14263b}
 #employeeNavRow [data-office-tool]:focus-visible{outline:2px solid var(--accent-hover);outline-offset:-2px}
 #employeeNavRow button[aria-pressed="true"]{background:#173a58;border-color:#358ce0}
+@media(max-width:520px), (max-width:900px) and (max-height:440px){
+ #employeeNavRow [data-office-tool]{flex-basis:calc((100% - 6px)/3);flex-direction:column;gap:2px;padding:4px;line-height:1.15;text-align:center;white-space:normal;overflow-wrap:anywhere}
+ #employeeNavRow #officeDashboardTools small{margin-inline-start:0;text-align:center}
+}
+@media(max-width:900px) and (max-height:440px){
+ #appTop:has(#fleetAdminTop:not(.hidden),#employeeTop:not(.hidden)){position:relative}
+}
+@media(min-width:521px) and (max-width:900px) and (max-height:440px){
+ #employeeNavRow [data-office-tool]{flex-basis:calc((100% - 12px)/5)}
+}
 .fleet-admin-nav{position:relative;max-width:1180px;margin:0 auto;border:1px solid #263e5b;border-radius:12px;background:#101824}
-.fleet-admin-nav-row{display:flex;gap:3px;padding:3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.fleet-admin-nav-row{display:flex;flex-wrap:wrap;gap:3px;padding:3px}
 .fleet-admin-nav-row>*{flex:1 0 auto}
 .fleet-admin-nav-row>.fleet-admin-menu{position:static}
 .fleet-admin-nav .fleet-admin-menu-items{width:min(240px,100%)}
