@@ -4,6 +4,7 @@ let ownProfileRead=null;
 let linkPreview=null;
 let ownLinkKey=null;
 let ownKeyRequest=null;
+let ownMechanicRequest=null;
 const managesLinkFleet=()=>accountTypeFor(currentUser)==='fleet'||ownerOpTools.managesFleet(adminFleetId);
 const linkKeyFormat=/^(?:[A-Z0-9]{6}|[A-F0-9]{20})$/;
 const cleanLinkKey=value=>value.replace(/[\s-]/g,'').toUpperCase();
@@ -236,6 +237,58 @@ async function openCompanyDriverCreate(){
  }
 }
 
+async function updateOwnerMechanicConnections(action, fields={}, control=null){
+ const user=currentUser;
+ const role=accountTypeFor(user);
+ if(!user||!['driver','mechanic'].includes(role)||ownMechanicRequest)return;
+ const request={};
+ const panel=document.getElementById('ownerMechanicConnections');
+ const status=document.getElementById('ownerMechanicStatus');
+ const list=document.getElementById('ownerMechanicList');
+ const form=document.getElementById('ownerMechanicLinkForm');
+ const current=()=>currentUser===user&&ownMechanicRequest===request;
+ ownMechanicRequest=request;
+ if(control)control.disabled=true;
+ status.textContent=action==='list'?'Loading connections…':'Saving connection…';
+ try{
+  const {data,error}=await supabaseClient.rpc('owner_op_mechanic_connections',{action,...fields});
+  if(!current())return;
+  if(error||data?.error)throw new Error(error?.message||data.error);
+  list.replaceChildren(...(data?.connections||[]).map(connection=>{
+   const row=document.createElement('div');
+   row.className='dispatch-load-row';
+   const name=document.createElement('span');
+   name.textContent=[connection.name,connection.profile_id].filter(Boolean).join(' · ');
+   const remove=document.createElement('button');
+   remove.type='button';
+   remove.className='outline';
+   remove.textContent='Unlink';
+   remove.setAttribute('aria-label','Unlink '+name.textContent);
+   remove.addEventListener('click',()=>void updateOwnerMechanicConnections('unlink',{connection:connection.id},remove));
+   row.append(name,remove);
+   return row;
+  }));
+  if(action==='link')form.reset();
+  status.textContent=action==='link'?'Mechanic linked.':action==='unlink'?'Connection removed.':
+   list.children.length?'':role==='mechanic'?'No Owner Ops linked yet.':'No mechanics linked yet.';
+ }catch(error){
+  if(current()&&!panel.classList.contains('hidden'))status.textContent=error.message||'Could not load connections.';
+ }finally{
+  if(control)control.disabled=false;
+  if(ownMechanicRequest===request)ownMechanicRequest=null;
+ }
+}
+
+document.getElementById('ownerMechanicLinkForm')?.addEventListener('submit',event=>{
+ event.preventDefault();
+ const link_key=cleanLinkKey(document.getElementById('ownerMechanicLinkKey').value);
+ if(!linkKeyFormat.test(link_key)){
+  document.getElementById('ownerMechanicStatus').textContent='Enter a complete Mechanic link key.';
+  return;
+ }
+ void updateOwnerMechanicConnections('link',{link_key},event.currentTarget.querySelector('button[type="submit"]'));
+});
+
 async function openOwnRigTrackerProfile({openLoads=false}={}){
  const user=currentUser;
  const role=accountTypeFor(user);
@@ -255,6 +308,7 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  document.getElementById('companyDriverPayButton')?.classList.toggle('hidden',!driver);
  document.getElementById('ownDriverTaxButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
  document.getElementById('mechanicMessagesButton')?.classList.toggle('hidden',role!=='mechanic');
+ document.getElementById('mechanicInvoiceButton')?.classList.toggle('hidden',role!=='mechanic');
  document.getElementById('mechanicAnnualDotButton')?.classList.toggle('hidden',role!=='mechanic');
  document.getElementById('profileDriverLoadsButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
  title.textContent=driver?'Company Driver Dashboard':role==='mechanic'?'Mechanic Dashboard':'RigTracker Profile';
@@ -277,6 +331,16 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  }
  status.classList.add('hidden');
  details.classList.remove('hidden');
+ if(document.getElementById('ownerMechanicConnections')){
+  const showMechanicLinks=role==='driver'||role==='mechanic';
+  document.getElementById('ownerMechanicConnections').classList.toggle('hidden',!showMechanicLinks);
+  document.getElementById('ownerMechanicLinkForm').classList.toggle('hidden',role!=='driver');
+  document.getElementById('ownerMechanicHeading').textContent=role==='mechanic'?'Linked Owner Ops':'Linked mechanics';
+  document.getElementById('ownLinkInstructions').textContent=role==='mechanic'
+   ?'Share a key with an Owner Op or a fleet office. Each key works once and expires after 24 hours.'
+   :'Share the six-character key with your fleet office. It works once and expires after 24 hours.';
+  if(showMechanicLinks)void updateOwnerMechanicConnections('list');
+ }
  document.getElementById('ownOwnerEscrowButton')?.classList.toggle('hidden',role!=='driver'||profile.profile_type!=='driver');
  if(driver&&typeof rigTrackerApp!=='undefined')rigTrackerApp.companyReady();
  if(driver&&typeof companyDriverTools!=='undefined')companyDriverTools.refresh();
@@ -417,13 +481,14 @@ async function sendCompanyEmailConfirmation(button){
 function resetLinkedProfileScreens(){
  fleetLinkRead=null;
  ownProfileRead=null;
+ ownMechanicRequest=null;
  ownKeyRequest=null;
  ownLinkKey=null;
  passwordRecoveryRequested=false;
- for(const id of ['linkExistingProfileForm','companyDriverForm','ownRigTrackerProfileForm','rigTrackerPasswordForm']){
-  document.getElementById(id).reset();
+ for(const id of ['linkExistingProfileForm','companyDriverForm','ownRigTrackerProfileForm','rigTrackerPasswordForm','ownerMechanicLinkForm']){
+  document.getElementById(id)?.reset();
  }
- for(const id of ['fleetLinkRows','ownRigTrackerLinks'])document.getElementById(id).replaceChildren();
+ for(const id of ['fleetLinkRows','ownRigTrackerLinks','ownerMechanicList'])document.getElementById(id)?.replaceChildren();
  clearLinkPreview();
  showOwnLinkKey(null);
  for(const id of ['ownLinkKeyGenerate','ownLinkKeyCopy','ownLinkKeyRevoke'])document.getElementById(id).disabled=false;
