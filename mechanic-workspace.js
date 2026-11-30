@@ -8,6 +8,7 @@ const mechanicWorkspace = (() => {
  const today=()=>todayForZone(preferredZone);
  const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
  const orderFields=[['company','Customer company'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
+ const maxPartPrice=999999900;
  let activeTab, generation=0, invoiceSearch='';
  function el(tag,value){const e=document.createElement(tag);if(value!=null)e.textContent=value;return e}
  function action(label, fn){const b=el('button',label);b.type='button';b.className='outline';b.onclick=()=>void run(fn,b);return b}
@@ -150,25 +151,62 @@ const mechanicWorkspace = (() => {
   return card;
  }
  const cents=s=>Math.round(Number(s||0)*100);
- function addPart(host, part, onChange){
+ function addPart(host, part, markedCost, onChange){
   const r=el('fieldset');r.className='form-grid fleet-account-fields';
+  const cost=markedCost??part.price;
   r.innerHTML=input('name','Part name','text',part.name||'',true)+input('part','Part number','text',part.number||'')+
-   input('price','Price (USD)','number',part.price==null?'':part.price/100,true,'min="0" max="9999999" step=".01"');
+   input('price','Your cost (USD)','number',cost==null?'':cost/100,true,'min="0" max="9999999" step=".01"');
+  const pricing=el('div'), choice=el('label'), toggle=el('input'), price=el('output');
+  pricing.className='field';choice.className='mechanic-markup-toggle';toggle.type='checkbox';
+  toggle.name='apply_markup';toggle.checked=markedCost!=null;
+  toggle.addEventListener('change',onChange);
+  choice.append(toggle,'Apply markup');
+  price.dataset.partPrice='';price.setAttribute('aria-label','Final part price');
+  pricing.append(choice,el('strong','Price '),price);
+  r.append(pricing);
   r.append(action('Remove part',()=>{r.remove();onChange()}));host.append(r);
+ }
+ function partPrices(host, markup){
+  const basisPoints=Math.round(Number(markup.value)*100);
+  const validRate=Number.isSafeInteger(basisPoints)&&basisPoints>=0;
+  markup.setCustomValidity(validRate?'':'Enter a valid nonnegative markup percentage.');
+  const markedCosts=[];
+  const parts=[...host.children].map(row=>{
+   const costField=row.querySelector('[name=price]'), cost=cents(costField.value);
+   const marked=row.querySelector('[name=apply_markup]').checked;
+   const finalPrice=marked&&validRate?cost+Math.round(cost*basisPoints/10000):cost;
+   const validPrice=Number.isSafeInteger(finalPrice)&&finalPrice<=maxPartPrice;
+   costField.setCustomValidity(validPrice?'':'The final part price must be $9,999,999 or less.');
+   const preview=row.querySelector('[data-part-price]'), displayed=costField.value&&validPrice?cash(finalPrice):'—';
+   if(preview.textContent!==displayed)preview.textContent=displayed;
+   markedCosts.push(marked?cost:null);
+   return {name:row.querySelector('[name=name]').value.trim(),number:row.querySelector('[name=part]').value.trim(),price:validPrice?finalPrice:0};
+  });
+  // Keep costs and markup outside the customer-facing parts array.
+  return {parts, internalPartPricing:{basisPoints,markedCosts}};
  }
  function orderEditor(kind, existing, template={}){
   const d=existing?.data||template, card=panel(), parts=el('div');let inspectFields;
-  const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2><div class="form-grid fleet-account-fields">'+
+  const pricing=d.internalPartPricing;
+  const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
+  const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
+   input('part_markup','Parts markup (%) · Private','number',markup,false,'min="0" step=".01"')+
+   '<div class="form-grid fleet-account-fields">'+
    orderFields.map(([key,label,type])=>input(key,label,type,d[key]||'',key==='company',type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"':'maxlength="160"')).join('')+'</div>'+
    notes('description','Work description',d.description)+'<h3>Parts</h3><div data-parts></div><h3>Labor</h3><div class="form-grid fleet-account-fields">'+
    select('mode','Labor type',['By job','By time'],d.labor?.mode||'By job')+
    input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
    input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
    '</div><div data-inspection></div>', 'Save '+labels[kind].toLowerCase(), async f=>{
-    let values=data(f);
-    values.parts=[...parts.children].map(r=>({name:r.querySelector('[name=name]').value.trim(),number:r.querySelector('[name=part]').value.trim(),price:cents(r.querySelector('[name=price]').value)}));
+    const values=data(f);
+    const pricing=partPrices(parts,f.elements.part_markup);
+    if(!f.reportValidity())return;
+    values.parts=pricing.parts;
+    if(pricing.internalPartPricing.basisPoints||pricing.internalPartPricing.markedCosts.some(cost=>cost!=null)){
+     values.internalPartPricing=pricing.internalPartPricing;
+    }
     values.labor={mode:values.mode,hours:values.mode==='By time'?Number(values.hours):0,rate:cents(values.rate)};
-    for(const k of ['name','part','price','mode','hours','rate'])delete values[k];
+    for(const k of ['name','part','price','mode','hours','rate','part_markup','apply_markup'])delete values[k];
     if(inspectFields){
      const components=[...inspectFields.querySelectorAll('select')];
      values.inspection=Object.fromEntries([...inspectFields.querySelectorAll('input:not([type=checkbox]),textarea')].map(e=>[e.name,e.value.trim()]));
@@ -180,13 +218,16 @@ const mechanicWorkspace = (() => {
   const totals=orderTotals(kind);
   f.querySelector('button[type=submit]').before(totals.view);
   const updateTotal=()=>{
-   const partPrices=[...parts.querySelectorAll('[name=price]')].map(field=>({price:cents(field.value)}));
+   const pricedParts=partPrices(parts,f.elements.part_markup).parts;
    const labor={mode:f.elements.mode.value,hours:f.elements.hours.value,rate:cents(f.elements.rate.value)};
-   totals.update(partPrices,labor);
+   totals.update(pricedParts,labor);
   };
-  f.querySelector('[data-parts]').append(parts,action('Add part',()=>{if(parts.children.length<50)addPart(parts,{},updateTotal)}));
-  for(const part of d.parts||[])addPart(parts,part,updateTotal);
-  f.addEventListener('input',updateTotal);
+  f.querySelector('[data-parts]').append(parts,action('Add part',()=>{if(parts.children.length<50)addPart(parts,{},null,updateTotal)}));
+  for(const [index,part] of (d.parts||[]).entries()){
+   const markedCost=pricing?.markedCosts?.[index];
+   addPart(parts,part,Number.isSafeInteger(markedCost)?markedCost:null,updateTotal);
+  }
+  f.addEventListener('input',event=>{if(event.target.name!=='apply_markup')updateTotal()});
   const updateLabor=()=>{const time=f.elements.mode.value==='By time';const hours=f.elements.hours;hours.disabled=!time;hours.required=time;hours.closest('label').hidden=!time;f.elements.rate.closest('label').firstChild.textContent=time?'Hourly rate (USD)':'Flat labor charge (USD)'};
   f.elements.mode.addEventListener('change',()=>{updateLabor();updateTotal()});
   updateLabor();updateTotal();
