@@ -11,6 +11,13 @@
 <title>RigTracker Pro</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+.preview-lab{width:min(64rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem)}
+.preview-lab-header{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;position:sticky;top:0;z-index:1;background:inherit;padding-block:.5rem}
+.preview-lab-header h2{margin:0 auto 0 0}
+.preview-lab-grid:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem;margin-block:1rem}
+.preview-lab-grid button{min-height:5rem;border:1px solid #344d6a;border-radius:.5rem;background:#0b1420;color:var(--white);font-weight:700}
+.preview-lab-screen iframe{display:block;width:100%;height:min(76dvh,52rem);border:0}
+.preview-environment-label{position:sticky;top:0;z-index:20;padding:.35rem;text-align:center;background:#f4c66b;color:#15100b;font-weight:700}
 :root{--black:#05080d;--white:#f3f7fc;--muted:#a9bdd3;--accent:#2f8ff0;--accent-hover:#70b7ff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--black);color:var(--white);font-family:Arial,Helvetica,sans-serif;min-height:100vh}
@@ -991,6 +998,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
         <form id="dispatchLoadForm">
          <div class="dispatch-subheading">
           <h2 id="dispatchFormHeading">New load</h2>
+          <button class="outline" type="button" id="dispatchPreviewLab" hidden>Preview Lab</button>
           <span class="tag">PRO <strong id="dispatchPro">—</strong></span>
          </div>
          <p class="muted" id="dispatchProStatus" role="status"></p>
@@ -2454,14 +2462,25 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <button id="hazmatMatchClose" class="outline" type="button" autofocus>Close</button>
 </dialog>
 <div id="modal"><div class="modal-card"><h2 id="modalTitle"></h2><div id="modalBody"></div><button class="primary-btn" onclick="closeModal()">Close</button></div></div>
+<dialog class="office-profile-dialog preview-lab" id="previewLabDialog" aria-labelledby="previewLabTitle">
+ <header class="preview-lab-header">
+  <h2 id="previewLabTitle" data-preview-title>Preview Lab</h2>
+  <button class="outline" type="button" data-preview-back hidden>Back to Profile Grid</button>
+  <button class="outline" type="button" data-preview-close>Close Preview</button>
+ </header>
+ <div class="preview-lab-grid" data-preview-grid></div>
+ <p role="status" data-preview-status></p>
+ <div class="preview-lab-screen" data-preview-screen hidden></div>
+</dialog>
 
+<script src="./preview-lab.js?v=2"></script>
 <script src="./load-history-grid.js?v=1"></script>
 <script src="./dispatch-progress.js?v=load-period-filter-1"></script>
 <script src="./dispatch-rate-confirmation.js?v=load-processing-1"></script>
 <script src="./dispatch-route-miles.js?v=1"></script>
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
-<script src="./dispatch.js?v=history-filters-1"></script>
+<script src="./dispatch.js?v=preview-lab-1"></script>
 <script src="./linked-profiles.js?v=annual-dot-1-owner-op-tools-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
@@ -2496,8 +2515,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-workflow.js?v=owner-op-tools-1"></script>
 <script src="./fleet-admin-driver.js?v=1"></script>
 <script src="./company-safety.js?v=hazmat-1"></script>
-<script src="./driver-app.js?v=owner-op-tools-1"></script>
-<script src="./driver-notifications.js?v=1"></script>
+<script src="./driver-app.js?v=preview-lab-1"></script>
+<script src="./driver-notifications.js?v=preview-lab-1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
 <script src="./employee-card.js?v=1"></script>
 <script src="./office-tools.js?v=employee-access-1"></script>
@@ -2513,7 +2532,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script>
 const SUPABASE_URL = 'https://pxxikzzfrcncwufpzdfp.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_7yQMjUtCtnHC6jgRF4ROLA_CmgsHaZo';
-const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const previewConnection = previewLab.isFrame && window.supabase ? previewLab.connectPreview(window.supabase) : null;
+const supabaseClient = previewLab.isFrame ? previewConnection?.client :
+ (window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null);
 let currentUser = null;
 let selectedRole = 'driver';
 let signUpMode = false;
@@ -3558,6 +3579,22 @@ document.getElementById('settleGross').addEventListener('input',calculateSettlem
 async function startApp(){
  setupYears();
  renderDeductionInputs();
+ if(previewLab.isFrame){
+  document.getElementById('authScreen').classList.add('hidden');
+  const label=document.createElement('div');
+  label.className='preview-environment-label';
+  label.textContent='PREVIEW · TEST DATA';
+  document.body.prepend(label);
+  try{
+   const session=await previewConnection?.session;
+   if(!session)throw new Error('No preview session');
+   chooseRole(accountTypeFor(session.user));
+   await openSignedInApp(session.user);
+  }catch{
+   label.textContent='Could not open this profile. Return to the profile grid and try again.';
+  }
+  return;
+ }
  if(!supabaseClient){showToast('Sign-in is unavailable because the connection did not load.');return}
  supabaseClient.auth.onAuthStateChange(event=>{
   if(event==='SIGNED_OUT'){

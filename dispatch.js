@@ -1799,6 +1799,7 @@ const fleetDispatchApp = (() => {
   }
 
   function installEditor(row = null, reuse = '') {
+    byId('dispatchPreviewLab').hidden = true;
     cancelRouteEstimate();
     resetEditorZips();
     const data = row?.details ?? {};
@@ -1878,6 +1879,21 @@ const fleetDispatchApp = (() => {
     installEditor(load, reuse);
     selectTab(tab, true, view);
     if (reuse) markEdited();
+    if (reuse === 'saved' && load.name?.trim().toLowerCase() === 'kalamazoo, mi → taylor, mi' &&
+        !previewLab.isFrame && accountTypeFor(currentUser) === 'fleet') {
+      const currentEditor = edit;
+      const user = currentUser;
+      void previewLab.hasAccess(supabaseClient.auth).then(allowed => {
+        if (!allowed || edit !== currentEditor || currentUser !== user) return;
+        const control = byId('dispatchPreviewLab');
+        control.onclick = () => {
+          if (edit !== currentEditor || currentUser !== user) return;
+          previewLab.open(byId('previewLabDialog'), (profile, signal) =>
+            previewLab.launchProfile(supabaseClient.auth, profile, signal));
+        };
+        control.hidden = false;
+      }).catch(() => {});
+    }
   }
 
   function reservePro() {

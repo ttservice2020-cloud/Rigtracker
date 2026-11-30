@@ -18,6 +18,10 @@ const driverNotifications = (() => {
   }
 
   async function prepare(user) {
+    if (previewLab.isFrame) {
+      panel.classList.add('hidden');
+      return;
+    }
     panel.classList.remove('hidden');
     setup = null;
     toggle.disabled = true;
@@ -107,6 +111,7 @@ const driverNotifications = (() => {
   });
 
   async function signOut() {
+    if (previewLab.isFrame) return;
     if (!('serviceWorker' in navigator) || !['company','driver'].includes(accountTypeFor(currentUser))) return;
     setup = null;
     const registration = await navigator.serviceWorker.getRegistration().catch(() => null);
@@ -119,6 +124,7 @@ const driverNotifications = (() => {
   }
 
   function openRequestedPage() {
+    if (previewLab.isFrame) return false;
     const url = new URL(location.href);
     const target = url.searchParams.get('push');
     const role = accountTypeFor(currentUser);
