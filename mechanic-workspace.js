@@ -7,7 +7,9 @@ const mechanicWorkspace = (() => {
  const esc=value=>escapeHtml(value ?? '');
  const today=()=>todayForZone(preferredZone);
  const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
- const orderFields=[['company','Customer company'],['unit_number','Unit number'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
+ const orderFields=[['company','Customer company'],['unit_number','Unit number'],['email','Customer email','email'],
+  ['customer_phone','Customer phone','tel'],['phone_extension','Ext.'],['make','Truck make'],['model','Truck model'],
+  ['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
  const maxPartPrice=999999900;
  const maxParts=50;
  let activeTab, generation=0, invoiceSearch='';
@@ -37,7 +39,8 @@ const mechanicWorkspace = (() => {
  }
  function data(f){return Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==='string').map(([k,v])=>[k,v.trim()]))}
  function result(r){if(r.error)throw r.error;return r.data}
- function recordsQuery(kind){return supabaseClient.from(table).select('id,kind,serial,data,created_at').eq('kind',kind).order('serial',{ascending:false})}
+ const documentColumns='id,kind,serial,data,work_order_number';
+ function recordsQuery(kind){return supabaseClient.from(table).select(documentColumns+',created_at').eq('kind',kind).order('serial',{ascending:false})}
  async function list(kind){return result(await recordsQuery(kind))}
  const normalized=value=>String(value??'').trim().toUpperCase();
  async function matchingWorkOrder(company,unit,isCurrent){
@@ -59,14 +62,23 @@ const mechanicWorkspace = (() => {
  }
  async function save(kind, values, id){
   const records=supabaseClient.from(table);
-  return result(await (id?records.update({data:values}).eq('id',id):records.insert({kind,data:values})).select('id,kind,serial,data').single());
+  return result(await (id?records.update({data:values}).eq('id',id):records.insert({kind,data:values})).select(documentColumns).single());
  }
  async function delivery(action, extra={}){return result(await supabaseClient.rpc('mechanic_work_order_delivery',{action,...extra}))}
- function number(doc){return doc.kind==='invoice'?doc.data.number:(doc.kind==='estimate'?'EST-':'WO-')+String(doc.serial).padStart(6,'0')}
- function caption(doc){return labels[doc.kind]+' '+number(doc)}
+ function number(doc){
+  if(doc.kind==='invoice')return doc.data.number;
+  if(doc.work_order_number)return doc.work_order_number;
+  if(doc.kind==='estimate'&&doc.data.work_order_number)return doc.data.work_order_number;
+  return (doc.kind==='estimate'?'EST-':'WO-')+String(doc.serial).padStart(6,'0');
+ }
+ function estimateFromWorkOrder(order){
+  const {inspection,...data}=order.data;
+  return {kind:'estimate',data:{...data,work_order_number:number(order)}};
+ }
+ function caption(doc){return [labels[doc.kind],number(doc)].filter(Boolean).join(' ')}
  function documentTitle(doc,brand){
   const custom=brand.template?.[doc.kind+'_title'];
-  return custom?custom+' '+number(doc):caption(doc);
+  return custom?[custom,number(doc)].filter(Boolean).join(' '):caption(doc);
  }
  function addTemplateFooter(view,brand){
   if(brand.template?.footer)view.append(el('p',brand.template.footer));
@@ -83,31 +95,93 @@ const mechanicWorkspace = (() => {
  function invoiceTotal(invoice){
   return (invoice.data.lines||[]).reduce((sum,line)=>sum+(Number(line.total)||0),0);
  }
- function documentHeader(brand={}){
+ function documentHeader(brand={}, invoice=false){
   const v=el('div');
   if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(brand.logo||'')){
-   const logo=el('img');logo.src=brand.logo;logo.alt='Company logo';logo.dataset.reportLogo='';logo.style.maxWidth='180px';logo.style.maxHeight='80px';v.append(logo);
+   const logo=el('img');logo.src=brand.logo;logo.alt=invoice?'Shop logo or business card':'Company logo';logo.dataset.reportLogo='';
+   if(!invoice){logo.style.maxWidth='180px';logo.style.maxHeight='80px'}
+   v.append(logo);
   }
   if(brand.name)v.append(el('h2',brand.name));
   if(brand.contact)v.append(el('p',brand.contact));
   return v;
  }
+ const invoiceDetailRows=[
+  [['customer','Customer company'],['email','Customer email'],['customer_phone','Customer phone'],['unit_number','Unit number']],
+  [['make','Make'],['model','Model'],['year','Year'],['vin','VIN']],
+  [['plate','Plate'],['mileage','Mileage'],['tech_name','Tech name'],['service_date','Service date']],
+ ];
+ function invoiceWorkDetails(order){
+  const keys=[...invoiceDetailRows.flat().slice(2).map(([key])=>key),'phone_extension'];
+  return Object.fromEntries(keys.filter(key=>order[key]!=null&&order[key]!=='').map(key=>[key,order[key]]));
+ }
+ function invoiceLineKind(line){
+  if(line.kind)return line.kind;
+  if(/^Labor(?: \(hours\))?$/i.test(line.description))return 'labor';
+  if(/^Shop service$/i.test(line.description))return 'service';
+  return 'part';
+ }
+ function invoiceDocument(doc,brand){
+  const d=doc.data, sheet=el('article');
+  sheet.className='mechanic-invoice-sheet';
+  sheet.dataset.reportInvoice='';
+  const header=el('header'), identity=el('div');
+  const business=documentHeader({...brand,name:d.business||brand.name},true);
+  const finalNumber=/^INV-[0-9]{9}$/.test(d.number)?d.number:null;
+  identity.append(el('h3',finalNumber||d.work_order_number||documentTitle(doc,brand)));
+  for(const [label,value] of [[finalNumber?'Work order':'Invoice number',finalNumber?d.work_order_number:d.number],
+   ['Issue date',d.issued],['Due date',d.due],['Paid on',d.paid_on]]){
+   valueLine(identity,label,value);
+  }
+  header.append(identity,business);
+  sheet.append(header);
+
+  function detailsRow(fields){
+   const facts=el('dl');
+   facts.className='mechanic-invoice-facts';
+   for(const [label,value] of fields){
+    const cell=el('div');cell.append(el('dt',label),el('dd',value??'—'));facts.append(cell);
+   }
+   sheet.append(facts);
+  }
+  const details={...d.work_details,customer:d.customer,email:d.email};
+  if(details.phone_extension)details.customer_phone=[details.customer_phone,'ext. '+details.phone_extension].filter(Boolean).join(' ');
+  for(const fields of invoiceDetailRows)detailsRow(fields.map(([key,label])=>[label,details[key]||'—']));
+
+  sheet.append(el('hr'),el('h4','Parts'));
+  const lines=d.lines||[];
+  const parts=lines.filter(line=>invoiceLineKind(line)==='part');
+  const charges=lines.filter(line=>invoiceLineKind(line)!=='part');
+  const partTable=addTable(sheet,['Part name','Part number','Qty','Unit price','Amount'],parts.map(line=>{
+   const [name,partNumber='']=String(line.description??'').split(' · Part #');
+   return [name,partNumber,line.quantity,cash(line.rate),cash(line.total)];
+  }));
+  partTable.className='mechanic-document-parts';
+  if(!parts.length)sheet.append(el('p','No parts charged.'));
+  if(d.notes){sheet.append(el('h4','Job description'),el('p',d.notes))}
+  for(const charge of charges){
+   const label=charge.description+(charge.quantity===1?'':' ('+charge.quantity+' × '+cash(charge.rate)+')');
+   valueLine(sheet,label,cash(charge.total));
+  }
+  const sum=rows=>rows.reduce((total,line)=>total+(Number(line.total)||0),0);
+  sheet.append(el('hr'));
+  detailsRow([
+   ['Parts Total',cash(sum(parts))],
+   ['Labor Total',cash(sum(charges.filter(line=>invoiceLineKind(line)==='labor')))],
+   ['Gross Total',cash(invoiceTotal(doc))],
+  ]);
+  addTemplateFooter(sheet,brand);
+  return sheet;
+ }
  function documentView(doc,brand={}){
+  if(doc.kind==='invoice')return invoiceDocument(doc,brand);
   const v=el('div'),d=doc.data;v.append(documentHeader(brand));
   const heading=el('h3',documentTitle(doc,brand));heading.className='no-print';v.append(heading);
-  if(doc.kind==='invoice'){
-   valueLine(v,'From',d.business);valueLine(v,'Bill to',d.customer);valueLine(v,'Date',d.issued);valueLine(v,'Due',d.due);
-   valueLine(v,'Work order',d.work_order_number);
-   valueLine(v,'Paid on',d.paid_on);
-   const lines=d.lines||[];
-   addTable(v,['Description','Quantity','Unit price','Amount'],lines.map(l=>[l.description,l.quantity,cash(l.rate),cash(l.total)]));
-   v.append(el('h3',(d.paid_on?'Total paid: ':'Total due: ')+cash(invoiceTotal(doc))));
-   if(d.notes)v.append(el('p',d.notes));
-   addTemplateFooter(v,brand);
-   return v;
-  }
   for(const [name,label] of orderFields){
-   if(name!=='email'&&(name==='company'||name==='unit_number'||brand.template?.show_truck!==false))valueLine(v,label,d[name]);
+   if(name!=='email'&&(['company','unit_number','customer_phone','phone_extension'].includes(name)||brand.template?.show_truck!==false))valueLine(v,label,d[name]);
+  }
+  if(doc.kind==='order'){
+   valueLine(v,'Tech name',d.tech_name);valueLine(v,'Service date',d.service_date);
   }
   if(brand.template?.show_description!==false)valueLine(v,'Work description',d.description);
   const parts=d.parts||[], labor=d.labor||{};
@@ -164,6 +238,10 @@ const mechanicWorkspace = (() => {
  async function brand(){return (await list('branding'))[0]?.data||{}}
  async function documentPanel(doc, received=false){
   const brandData=received?(doc.brand||{}):await brand();
+  if(!received&&doc.kind==='invoice'&&!doc.data.work_details&&doc.data.work_order_id){
+   const order=result(await recordsQuery('order').eq('id',doc.data.work_order_id).maybeSingle());
+   if(order)doc={...doc,data:{...doc.data,work_details:invoiceWorkDetails(order.data)}};
+  }
   const card=panel(), view=documentView(doc,brandData), actions=row();
   card.append(view,actions);
   const title=documentTitle(doc,brandData),pdf=()=>reportPdf.makeFile(view,title);
@@ -283,7 +361,7 @@ const mechanicWorkspace = (() => {
      if(!isCurrent())return;
      if(!order){message.textContent='No past work order matches this customer and unit.';return}
      const values=order.data,labor=values.labor||{},pricing=values.internalPartPricing;
-     for(const name of ['email','make','model','year','vin','plate','description'])copy(name,values[name]);
+     for(const name of ['email','customer_phone','phone_extension','make','model','year','vin','plate','description'])copy(name,values[name]);
      if(values.shop_service>0)copy('shop_service',values.shop_service/100);
      if(!laborEdited()){
       copy('mode',labor.mode);
@@ -312,7 +390,14 @@ const mechanicWorkspace = (() => {
   const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
   const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
    '<div class="form-grid fleet-account-fields">'+
-   orderFields.map(([key,label,type])=>input(key,label,type,d[key]||'',key==='company',type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"':'maxlength="160"')).join('')+'</div>'+
+   orderFields.map(([key,label,type])=>{
+    const attributes=type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"'
+     :key==='phone_extension'?'maxlength="12" inputmode="numeric" autocomplete="tel-extension"'
+     :key==='customer_phone'?'maxlength="40" autocomplete="tel"':'maxlength="160"';
+    return input(key,label,type,d[key]||'',key==='company',attributes);
+   }).join('')+
+   (kind==='order'?input('tech_name','Tech name','text',d.tech_name||'',false,'maxlength="160"')+
+    input('service_date','Service date','date',d.service_date||(!existing?today():'')):'')+'</div>'+
    (useHistory?'<p class="muted" data-order-match role="status"></p>':'')+
    notes('description','Work description',d.description)+
    '<section class="mechanic-parts"><div class="mechanic-parts-heading"><h3>Parts</h3>'+
@@ -324,7 +409,7 @@ const mechanicWorkspace = (() => {
    select('mode','Labor type',['By job','By time'],d.labor?.mode||'By job')+
    input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
    input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
-   '</div><div data-inspection></div>', 'Save '+labels[kind].toLowerCase(), async (f,submitter)=>{
+   '</div><div data-inspection></div>', kind==='order'?'Save draft':'Save estimate', async (f,submitter)=>{
     const values=data(f);
     values.unit_number=normalized(values.unit_number);
     const shopService=cents(values.shop_service);
@@ -348,14 +433,16 @@ const mechanicWorkspace = (() => {
      const doc=await save(kind,values,orderId);orderId=doc.id;return doc;
     }
     if(submitter?.value==='submit-order')return mechanicInvoices.submitWorkOrder(values,persist,orderId);
+    if(submitter?.value==='send-estimate')return mechanicInvoices.sendEstimate(values,persist);
     const doc=await persist();await openTab(activeTab,doc);status.textContent=caption(doc)+' saved.';
    });
   const totals=orderTotals(kind);
   const saveButton=f.querySelector('button[type=submit]'), actions=row();
   saveButton.before(totals.view,actions);actions.append(saveButton);
   if(kind==='order'){
-   const submit=el('button','Submit work order');submit.type='submit';submit.value='submit-order';submit.className='primary-btn';
-   saveButton.className='outline';actions.append(submit);
+   const estimate=el('button','Send as estimate');estimate.type='submit';estimate.value='send-estimate';estimate.className='outline';
+   const submit=el('button','Finish as invoice');submit.type='submit';submit.value='submit-order';submit.className='primary-btn';
+   saveButton.className='outline';actions.append(estimate,submit);
   }
   const updateTotal=()=>{
    const pricedParts=partPrices(parts,f.elements.part_markup).parts;
@@ -441,7 +528,8 @@ const mechanicWorkspace = (() => {
   f.classList.add('mechanic-order-form');return f;
  }
  async function documents(kind, selected){
-  const user=currentUser,v=generation, docs=await list(kind);
+  const user=currentUser,v=generation;
+  const docs=kind==='order'?result(await recordsQuery(kind).is('completed_at',null)):await list(kind);
   if(v!==generation||user!==currentUser)return;
   const controls=row();controls.append(action('New '+labels[kind].toLowerCase(),()=>openTab(activeTab,{new:true})));
   for(const doc of docs)controls.append(action(number(doc),()=>openTab(activeTab,doc)));
@@ -455,7 +543,8 @@ const mechanicWorkspace = (() => {
    card.append(action('Generate Invoice',()=>mechanicInvoices.openFromWorkOrder(doc,number(doc),
     ()=>run(()=>openTab('Work Orders',doc)),()=>page.classList.contains('active')&&card.isConnected)));
    card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
-   card.append(action('Submit work order',()=>mechanicInvoices.submitWorkOrder(doc.data,async()=>doc,doc.id)));
+   card.append(action('Send as estimate',()=>mechanicInvoices.sendEstimate(doc.data,async()=>doc)));
+   card.append(action('Finish as invoice',()=>mechanicInvoices.submitWorkOrder(doc.data,async()=>doc,doc.id)));
   }
   body.append(card);
  }
@@ -633,12 +722,19 @@ const mechanicWorkspace = (() => {
   body.append(f,card,ledgerImport());
  }
  async function logoData(file){
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5242880)throw Error('Choose a JPG, PNG or WebP logo up to 5 MB.');
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20971520)throw Error('Choose a JPG, PNG or WebP photo up to 20 MB.');
   const image=await createImageBitmap(file);
   try{
-   const c=el('canvas'), scale=Math.min(1,480/image.width,220/image.height);c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));
+   const c=el('canvas'), scale=Math.min(1,1000/image.width,640/image.height);c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));
    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(image,0,0,c.width,c.height);
-   return c.toDataURL('image/jpeg',.75);
+   // Branding is stored in a size-limited JSON record.
+   for(const quality of [.84,.7,.55,.4,.28]){
+    const logo=c.toDataURL('image/jpeg',quality);
+    if(logo.length<=112000)return logo;
+   }
+   c.width=Math.max(1,Math.round(c.width*.5));c.height=Math.max(1,Math.round(c.height*.5));
+   ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(image,0,0,c.width,c.height);
+   return c.toDataURL('image/jpeg',.45);
   }finally{image.close()}
  }
  async function branding(){
@@ -654,10 +750,11 @@ const mechanicWorkspace = (() => {
   }
   const f=form('<h2>Header and layout</h2>'+input('name','Business name','text',d.name||'',false,'maxlength="150"')+
    notes('contact','Contact details and phone',d.contact)+
-   '<label class="field">Header logo<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
-   '<label><input name="remove_logo" type="checkbox"> Remove logo</label>'+
+   '<label class="field">Logo or business card<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
+   '<label class="field">Take business card photo<input name="card_photo" type="file" accept="image/*" capture="environment"></label>'+
+   '<label><input name="remove_logo" type="checkbox"> Remove header image</label>'+
    '<p class="muted" data-logo-status role="status"></p><div class="form-grid fleet-account-fields">'+
-   input('invoice_title','Invoice title','text',template.invoice_title||'',false,'maxlength="60" placeholder="Invoice"')+
+   input('invoice_title','Invoice file and email title','text',template.invoice_title||'',false,'maxlength="60" placeholder="Invoice"')+
    input('order_title','Work order title','text',template.order_title||'',false,'maxlength="60" placeholder="Work Order"')+
    input('estimate_title','Estimate title','text',template.estimate_title||'',false,'maxlength="60" placeholder="Estimate"')+'</div>'+
    notes('footer','Footer note',template.footer)+
@@ -672,10 +769,17 @@ const mechanicWorkspace = (() => {
   function sampleDocument(){
    const kind={Invoice:'invoice','Work Order':'order',Estimate:'estimate'}[f.elements.preview_type.value];
    const business=f.elements.name.value.trim()||'Sample Repair Shop';
-   const invoice={number:'INV-000001',business,customer:'Sample Customer',issued:today(),work_order_number:'WO-000001',
-    lines:[{description:'Air filter',quantity:1,rate:3200,total:3200},{description:'Labor',quantity:1,rate:8500,total:8500}]};
-   const order={company:'Sample Customer',unit_number:'101',make:'International',model:'LT',year:'2022',mileage:'125000',
-    description:'Replace the air filter.',parts:[{name:'Air filter',number:'AF-101',quantity:1,price:3200}],labor:{mode:'By job',rate:8500}};
+   const issued=today(),due=new Date(issued+'T00:00:00Z');
+   due.setUTCDate(due.getUTCDate()+30);
+   const order={company:'Sample Customer',email:'billing@example.test',customer_phone:'555-010-0132',phone_extension:'204',
+    unit_number:'101',make:'International',model:'LT',year:'2022',
+    vin:'3HSDZAPR8NN053824',plate:'TRK-101',mileage:'125000',tech_name:'Alex Morgan',service_date:issued,
+    description:'Replaced the air filter and checked for leaks.',
+    parts:[{name:'Engine air filter',number:'AF-101',quantity:2,price:3200}],labor:{mode:'By job',rate:8500}};
+   const invoice={number:'INV-000001',business,customer:order.company,email:order.email,issued,due:due.toISOString().slice(0,10),
+    work_order_number:'WO-000001',notes:order.description,work_details:invoiceWorkDetails(order),
+    lines:[{kind:'part',description:'Engine air filter · Part #AF-101',quantity:2,rate:3200,total:6400},
+     {kind:'labor',description:'Labor',quantity:1,rate:8500,total:8500}]};
    return {kind,serial:1,data:kind==='invoice'?invoice:order};
   }
   function renderPreview(){sample.replaceChildren(documentView(sampleDocument(),settings(f)))}
@@ -685,21 +789,23 @@ const mechanicWorkspace = (() => {
   });
   const saveTemplate=f.querySelector('[type=submit]');
   f.addEventListener('input',renderPreview);
-  f.elements.logo.addEventListener('change',async()=>{
-   const file=f.elements.logo.files[0],request=++logoRequest;
+  async function prepareHeaderImage(event){
+   const field=event.currentTarget, file=field.files[0],request=++logoRequest;
    saveTemplate.disabled=download.disabled=Boolean(file);
-   logoStatus.textContent=file?'Reading logo…':'';
+   logoStatus.textContent=file?'Reading image…':'';
    if(!file)return;
    try{
     const prepared=await logoData(file);
     if(request!==logoRequest||v!==generation)return;
     logo=prepared;f.elements.remove_logo.checked=false;logoStatus.textContent='';renderPreview();
    }catch(error){
-    if(request===logoRequest&&v===generation){f.elements.logo.value='';logoStatus.textContent=error.message||'Could not read the logo.'}
+    if(request===logoRequest&&v===generation){field.value='';logoStatus.textContent=error.message||'Could not read the image.'}
    }finally{
     if(request===logoRequest&&v===generation)saveTemplate.disabled=download.disabled=false;
    }
-  });
+  }
+  f.elements.logo.addEventListener('change',prepareHeaderImage);
+  f.elements.card_photo.addEventListener('change',prepareHeaderImage);
   preview.append(el('h2','Sample document'),sample,download);
   body.append(toolbar,f,preview);renderPreview();
  }
@@ -760,7 +866,10 @@ const mechanicWorkspace = (() => {
   else if(role==='driver')showPage('dashboardPage');
   else void openOwnRigTrackerProfile();
  };
- async function invoiceFleets(){return (await delivery('destinations')).filter(item=>item.id.startsWith('fleet:'))}
- function sendInvoiceToFleet(invoiceId,destination){return delivery('send',{document_id:invoiceId,destination})}
- return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentView,documentTitle,invoiceFleets,sendInvoiceToFleet,renderNavigation,lineTotal};
+ async function deliveryFleets(){return (await delivery('destinations')).filter(item=>item.id.startsWith('fleet:'))}
+ function sendToFleet(documentId,destination,asEstimate=false){
+  return delivery(asEstimate?'send_estimate':'send',{document_id:documentId,destination});
+ }
+ return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentView,documentTitle,number,estimateFromWorkOrder,
+  invoiceWorkDetails,invoiceLineKind,deliveryFleets,sendToFleet,renderNavigation,lineTotal};
 })();

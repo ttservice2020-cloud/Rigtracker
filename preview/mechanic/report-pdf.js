@@ -72,7 +72,7 @@ const reportPdf = (() => {
       } else if (section.matches('.mechanic-invoice-facts')) {
         const cells = [...section.children];
         const totals = section === totalsRow;
-        const weights = cells[0].querySelector('dt').textContent === 'Customer company' ? [0.34, 0.45, 0.21] : undefined;
+        const weights = cells[0].querySelector('dt').textContent === 'Customer company' ? [0.25,0.32,0.28,0.15] : undefined;
         yield { values:cells.map(cell=>visibleText(cell.querySelector('dt'))), weights, bold:true, size:9, gap:0 };
         yield { values:cells.map(cell=>visibleText(cell.querySelector('dd'))), weights, bold:totals, size:totals?13:10, gap:7 };
       } else if (section.matches('.mechanic-document-parts')) {

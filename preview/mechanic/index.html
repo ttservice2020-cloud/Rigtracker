@@ -495,7 +495,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .mechanic-invoice-sheet header img[data-report-logo]{display:block;width:auto;height:auto;margin:0 0 6px auto;max-width:min(100%,230px);max-height:112px;object-fit:contain}
 .mechanic-invoice-sheet header p{font-size:12px;line-height:1.4}
 .mechanic-invoice-facts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:10px 0}
-.mechanic-invoice-facts:first-of-type{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,.65fr)}
+.mechanic-invoice-facts:first-of-type{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.62fr)}
 .mechanic-invoice-facts dt{color:#3d4c60;font-size:11px;font-weight:700}
 .mechanic-invoice-facts dd{margin:2px 0 0;font-size:clamp(11px,1.85vw,14px);font-weight:600}
 .mechanic-invoice-facts:last-of-type dd{font-weight:750;font-size:clamp(12px,2.1vw,17px)}
@@ -1641,7 +1641,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <form id="mechanicInvoiceForm" class="panel">
    <div class="form-grid fleet-account-fields">
     <div class="field"><label for="mechanicInvoiceBusiness">Business or mechanic name</label><input id="mechanicInvoiceBusiness" name="business" maxlength="100" required></div>
-    <div class="field"><label for="mechanicInvoiceNumber">Invoice number</label><input id="mechanicInvoiceNumber" name="number" maxlength="32" required></div>
+    <div class="field"><label for="mechanicInvoiceNumber">Invoice number</label><input id="mechanicInvoiceNumber" name="number" maxlength="32" placeholder="Assigned when saved"></div>
     <div class="field"><label for="mechanicInvoiceCustomer">Customer name</label><input id="mechanicInvoiceCustomer" name="customer" maxlength="100" required></div>
     <div class="field"><label for="mechanicInvoiceEmail">Customer email</label><input id="mechanicInvoiceEmail" name="email" type="email" maxlength="254"></div>
     <div class="field"><label for="mechanicInvoiceDate">Invoice date</label><input id="mechanicInvoiceDate" name="issued" type="date" required></div>
@@ -2711,7 +2711,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <div id="modal"><div class="modal-card"><h2 id="modalTitle"></h2><div id="modalBody"></div><button class="primary-btn" onclick="closeModal()">Close</button></div></div>
 <dialog class="office-profile-dialog" id="mechanicInvoiceSubmission" aria-labelledby="mechanicInvoiceDeliveryTitle">
  <div class="office-profile-heading">
-  <h2 id="mechanicInvoiceDeliveryTitle">Submit work order</h2>
+  <h2 id="mechanicInvoiceDeliveryTitle">Finish as invoice</h2>
   <button class="outline" id="mechanicInvoiceDeliveryClose" type="button">Cancel</button>
  </div>
  <form>
@@ -2797,10 +2797,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-rules.js?v=4"></script>
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
-<script src="./preview/mechanic/report-pdf.js?v=invoice-layout-1"></script>
+<script src="./preview/mechanic/report-pdf.js?v=work-order-drafts-1"></script>
 <script src="./preview/mechanic/mechanic-email.js?v=1"></script>
-<script src="./preview/mechanic/mechanic-workspace.js?v=invoice-layout-1"></script>
-<script src="./preview/mechanic/mechanic-invoices.js?v=invoice-layout-1"></script>
+<script src="./preview/mechanic/mechanic-workspace.js?v=work-order-drafts-1"></script>
+<script src="./preview/mechanic/mechanic-invoices.js?v=work-order-drafts-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=top-nav-1"></script>

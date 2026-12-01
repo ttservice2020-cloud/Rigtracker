@@ -51,6 +51,43 @@ const reportPdf = (() => {
     if (inline.length) yield { values: [inline.join(' ')] };
   }
 
+  function* invoiceContent(sheet) {
+    const [identity, business] = sheet.querySelector('header').children;
+    const logo = business.querySelector('img[data-report-logo]');
+    const totalsRow = sheet.querySelector('.mechanic-invoice-facts:last-of-type');
+    yield {
+      values: [visibleText(identity.firstElementChild), ''], weights: [0.6, 0.4],
+      headerLogo: logo?.src, bold: true, size: 19, gap: 10
+    };
+    yield {
+      values: [
+        [...identity.querySelectorAll('p')].map(visibleText).join('\n'),
+        [...business.querySelectorAll('h2, p')].map(node => node.textContent.trim()).join('\n')
+      ],
+      rightFrom: 1, gap: 14
+    };
+    for (const section of [...sheet.children].slice(1)) {
+      if (section.matches('hr')) {
+        yield { rule: true };
+      } else if (section.matches('.mechanic-invoice-facts')) {
+        const cells = [...section.children];
+        const totals = section === totalsRow;
+        const weights = cells[0].querySelector('dt').textContent === 'Customer company' ? [0.25,0.32,0.28,0.15] : undefined;
+        yield { values:cells.map(cell=>visibleText(cell.querySelector('dt'))), weights, bold:true, size:9, gap:0 };
+        yield { values:cells.map(cell=>visibleText(cell.querySelector('dd'))), weights, bold:totals, size:totals?13:10, gap:7 };
+      } else if (section.matches('.mechanic-document-parts')) {
+        for (const row of section.rows) {
+          yield {
+            values:[...row.cells].map(visibleText), weights:[0.36,0.21,0.09,0.17,0.17],
+            bold:row.parentElement.tagName==='THEAD', rightFrom:2, underline:true, gap:5
+          };
+        }
+      } else {
+        yield* content(section);
+      }
+    }
+  }
+
   function wrap(text, available, measure) {
     const lines = [];
     let line = '';
@@ -88,7 +125,18 @@ const reportPdf = (() => {
     let cursor = height - margin;
 
     const printable = text => [...text].every(character => supported.has(character.codePointAt(0)));
-    for (const { values, weights, logo, bold = false, size = 10, gap = 3 } of rows) {
+    const available = width - margin * 2;
+    for (const { values, weights, logo, headerLogo, rule, underline, rightFrom = Infinity, bold = false, size = 10, gap = 3 } of rows) {
+      if (rule) {
+        if (cursor - 30 < margin) {
+          page = pdf.addPage([width, height]);
+          cursor = height - margin;
+        }
+        cursor -= 4;
+        page.drawLine({start:{x:margin,y:cursor},end:{x:width-margin,y:cursor},thickness:2.4,color:rgb(.14,.21,.31)});
+        cursor -= 13;
+        continue;
+      }
       if (logo) {
         const image = await pdf.embedJpg(logo);
         const dimensions = image.scale(Math.min(1,160/image.width,66/image.height));
@@ -97,6 +145,14 @@ const reportPdf = (() => {
         continue;
       }
       if (!values.some(Boolean)) continue;
+      const top = cursor;
+      let headerImageHeight = 0;
+      if (headerLogo) {
+        const image = await pdf.embedJpg(headerLogo);
+        const dimensions = image.scale(Math.min(176/image.width,102/image.height));
+        page.drawImage(image,{x:width-margin-dimensions.width,y:cursor-dimensions.height,...dimensions});
+        headerImageHeight = dimensions.height;
+      }
       const font = bold ? strong : normal;
       const canvasFont = `${bold ? 'bold ' : ''}${size * 2}px Arial, sans-serif`;
       const measure = text => {
@@ -104,10 +160,9 @@ const reportPdf = (() => {
         context.font = canvasFont;
         return context.measureText(text).width / 2;
       };
-      const available = width - margin * 2;
       const columns = values.map((value, index) => {
         const space = available * (weights?.[index] ?? 1 / values.length);
-        return { space, lines: wrap(value, space - 9, measure) };
+        return { space, right:index>=rightFrom, lines:value.split('\n').flatMap(text=>wrap(text,space-9,measure)) };
       });
       const lineCount = Math.max(...columns.map(column => column.lines.length));
       const lineHeight = size + 5;
@@ -121,10 +176,11 @@ const reportPdf = (() => {
           cursor = height - margin;
         }
         let x = margin;
-        for (const { space, lines } of columns) {
+        for (const { space, right, lines } of columns) {
           const line = lines[index];
+          const left = line && right ? x + space - measure(line) : x;
           if (line && printable(line)) {
-            page.drawText(line, { x, y: cursor - size, font, size, color: rgb(0.1, 0.15, 0.21) });
+            page.drawText(line, { x:left, y:cursor-size, font, size, color:rgb(0.1,0.15,0.21) });
           } else if (line) {
             canvas.width = Math.ceil(measure(line) * 2 + 4);
             canvas.height = lineHeight * 2;
@@ -133,12 +189,14 @@ const reportPdf = (() => {
             context.textBaseline = 'alphabetic';
             context.fillText(line, 0, size * 2);
             const image = await pdf.embedPng(canvas.toDataURL('image/png'));
-            page.drawImage(image, { x, y: cursor - lineHeight, width: canvas.width / 2, height: lineHeight });
+            page.drawImage(image, { x:left, y:cursor-lineHeight, width:canvas.width/2, height:lineHeight });
           }
           x += space;
         }
         cursor -= lineHeight;
       }
+      if(headerImageHeight)cursor=Math.min(cursor,top-headerImageHeight);
+      if(underline)page.drawLine({start:{x:margin,y:cursor},end:{x:width-margin,y:cursor},thickness:.5,color:rgb(.76,.80,.85)});
       cursor -= gap;
     }
     const pages = pdf.getPages();
@@ -149,10 +207,12 @@ const reportPdf = (() => {
   }
 
   async function makeFile(source, title) {
-    const sections = [...content(source)];
+    const sheet = source.matches('[data-report-invoice]') ? source : source.querySelector('[data-report-invoice]');
+    const sections = sheet ? [] : [...content(source)];
     const logo = sections.find(row => row.logo);
-    const rows = [...(logo ? [logo] : []), { values: [title], bold: true, size: 18, gap: 12 },
-      ...sections.filter(row => !row.logo)];
+    const rows = sheet ? invoiceContent(sheet) : [
+      ...(logo ? [logo] : []), { values:[title], bold:true, size:18, gap:12 }, ...sections.filter(row=>!row.logo)
+    ];
     const pdf = await create(rows, title);
     const name = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Report') + '.pdf';
     return new File([pdf], name, {type:pdf.type});
