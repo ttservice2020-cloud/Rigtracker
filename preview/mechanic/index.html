@@ -486,6 +486,24 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .mechanic-document-parts :is(th,td):nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
 .mechanic-document-totals{min-width:0;table-layout:fixed;margin-top:16px}
 .mechanic-document-totals th{white-space:normal;overflow-wrap:anywhere}
+.mechanic-invoice-sheet{max-width:49rem;margin:0 auto 1rem;padding:clamp(12px,3vw,32px);background:#fff;color:#182333;border:1px solid #c7ced7;border-radius:4px;overflow-wrap:anywhere}
+.mechanic-invoice-sheet h2,.mechanic-invoice-sheet h3,.mechanic-invoice-sheet h4,.mechanic-invoice-sheet p{margin:0;color:inherit}
+.mechanic-invoice-sheet h3{font-size:clamp(18px,3.2vw,28px);margin-bottom:8px}
+.mechanic-invoice-sheet h2{font-size:clamp(14px,2.1vw,18px)}
+.mechanic-invoice-sheet header{display:grid;grid-template-columns:1.1fr 1fr;align-items:start;gap:12px;margin-bottom:24px}
+.mechanic-invoice-sheet header>div:last-child{text-align:right;white-space:pre-line}
+.mechanic-invoice-sheet header img[data-report-logo]{display:block;width:auto;height:auto;margin:0 0 6px auto;max-width:min(100%,230px);max-height:112px;object-fit:contain}
+.mechanic-invoice-sheet header p{font-size:12px;line-height:1.4}
+.mechanic-invoice-facts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:10px 0}
+.mechanic-invoice-facts:first-of-type{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,.65fr)}
+.mechanic-invoice-facts dt{color:#3d4c60;font-size:11px;font-weight:700}
+.mechanic-invoice-facts dd{margin:2px 0 0;font-size:clamp(11px,1.85vw,14px);font-weight:600}
+.mechanic-invoice-facts:last-of-type dd{font-weight:750;font-size:clamp(12px,2.1vw,17px)}
+.mechanic-invoice-sheet hr{border:0;border-top:3px solid #24364e;margin:14px 0 12px}
+.mechanic-invoice-sheet table{color:inherit;margin:6px 0 12px;font-size:clamp(10px,1.75vw,13px)}
+.mechanic-invoice-sheet :is(th,td){background:#fff;border:0;border-bottom:1px solid #c7ced7;color:inherit}
+.mechanic-invoice-sheet th{background:#edf1f6}
+.mechanic-invoice-sheet>p{margin:5px 0;white-space:pre-wrap}
 .mechanic-shop-service{max-width:14rem;margin-top:10px}
 .mechanic-invoice-delivery-fields{border:0;margin:0;padding:0;min-width:0}
 .mechanic-part-row{display:grid;align-items:end;gap:8px;grid-template-columns:minmax(7rem,1.5fr) minmax(5rem,1fr) minmax(3.25rem,.5fr) minmax(5.5rem,.8fr) auto minmax(4.5rem,.7fr) minmax(4.5rem,.7fr) auto;min-width:0;border:0;border-bottom:1px solid #2b4059;padding:8px 0;margin:0}
@@ -2779,10 +2797,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-rules.js?v=4"></script>
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
-<script src="./report-pdf.js?v=mechanic-workspace-1"></script>
+<script src="./preview/mechanic/report-pdf.js?v=invoice-layout-1"></script>
 <script src="./preview/mechanic/mechanic-email.js?v=1"></script>
-<script src="./preview/mechanic/mechanic-workspace.js?v=invoice-template-submit-1"></script>
-<script src="./preview/mechanic/mechanic-invoices.js?v=invoice-template-submit-1"></script>
+<script src="./preview/mechanic/mechanic-workspace.js?v=invoice-layout-1"></script>
+<script src="./preview/mechanic/mechanic-invoices.js?v=invoice-layout-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=top-nav-1"></script>

@@ -40,6 +40,7 @@ const mechanicInvoices = (() => {
 
   function appendLine(line = {}) {
     const row = template.content.firstElementChild.cloneNode(true);
+    row.dataset.kind = line.kind || (line.description ? mechanicWorkspace.invoiceLineKind(line) : '');
     row.querySelector('[name=description]').value = line.description ?? '';
     row.querySelector('[name=quantity]').value = line.quantity ?? 1;
     const rate = row.querySelector('[name=rate]');
@@ -53,7 +54,8 @@ const mechanicInvoices = (() => {
       const description = row.querySelector('[name=description]').value.trim();
       const quantity = Number(row.querySelector('[name=quantity]').value);
       const rate = Math.round(Number(row.querySelector('[name=rate]').value) * 100);
-      return { description, quantity, rate, total:mechanicWorkspace.lineTotal(quantity,rate) };
+      const kind = row.dataset.kind || mechanicWorkspace.invoiceLineKind({description});
+      return { description, kind, quantity, rate, total:mechanicWorkspace.lineTotal(quantity,rate) };
     });
   }
 
@@ -81,14 +83,15 @@ const mechanicInvoices = (() => {
   function workOrderLines(order) {
     const lines = (order.parts || []).map(part => ({
       description: [part.name || 'Part', part.number && 'Part #' + part.number].filter(Boolean).join(' · ').slice(0, 200),
+      kind: 'part',
       quantity: part.quantity ?? 1, rate: Number(part.price) || 0
     }));
     const shopService = Number(order.shop_service) || 0;
-    if (shopService > 0) lines.push({ description:'Shop service', quantity:1, rate:shopService });
+    if (shopService > 0) lines.push({ description:'Shop service', kind:'service', quantity:1, rate:shopService });
     const labor = order.labor || {};
     const hourly = labor.mode === 'By time';
-    if (hourly && Number(labor.hours) > 0) lines.push({ description:'Labor (hours)', quantity: Number(labor.hours), rate: Number(labor.rate) || 0 });
-    else if (!hourly && (labor.rate != null || !lines.length)) lines.push({ description:'Labor', quantity: 1, rate: Number(labor.rate) || 0 });
+    if (hourly && Number(labor.hours) > 0) lines.push({ description:'Labor (hours)', kind:'labor', quantity:Number(labor.hours), rate:Number(labor.rate) || 0 });
+    else if (!hourly && (labor.rate != null || !lines.length)) lines.push({ description:'Labor', kind:'labor', quantity:1, rate:Number(labor.rate) || 0 });
     return lines;
   }
 
@@ -96,6 +99,7 @@ const mechanicInvoices = (() => {
     const data = {
       business, number:'INV-' + number.replace(/^WO-/,''), customer:order.data.company, email:email || '',
       issued:todayForZone(preferredZone), notes:order.data.description, work_order_id:order.id, work_order_number:number,
+      work_details:mechanicWorkspace.invoiceWorkDetails(order.data),
     };
     data.lines = workOrderLines(order.data).map(line => ({...line,total:mechanicWorkspace.lineTotal(line.quantity,line.rate)}));
     return data;
@@ -193,8 +197,10 @@ const mechanicInvoices = (() => {
       mechanicWorkspace.open('Invoices',record);
       if (fields.method === 'email') {
         const subject = mechanicWorkspace.documentTitle(record,branding);
+        const document = { ...record, data:{ ...record.data,
+          work_details:record.data.work_details ?? mechanicWorkspace.invoiceWorkDetails(order.data) } };
         void mechanicEmail.open({ label:'Email invoice',email:fields.email,subject,body:'Please see the attached invoice.',
-          file:()=>reportPdf.makeFile(mechanicWorkspace.documentView(record,branding),subject) });
+          file:()=>reportPdf.makeFile(mechanicWorkspace.documentView(document,branding),subject) });
       } else showToast('Invoice sent to the fleet and saved in Invoices.');
     } catch (error) {
       if (sameSubmission(request)) deliveryStatus.textContent = request.invoice
@@ -217,7 +223,8 @@ const mechanicInvoices = (() => {
       return;
     }
     form.reset();
-    sourceOrder = { id: order.id, number, onBack, record, branding };
+    const workDetails = record?.data.work_details ?? mechanicWorkspace.invoiceWorkDetails(order.data);
+    sourceOrder = { id: order.id, number, onBack, record, branding, workDetails };
     const saved = record?.data;
     const fields = saved || fromWorkOrder(order,number,branding.name || '');
     for (const name of ['business','number','customer','email','issued','due','notes']) {
@@ -265,7 +272,7 @@ const mechanicInvoices = (() => {
     if (!user || accountTypeFor(user) !== 'mechanic' || !source) return;
     clearPreview();
     const fields = Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
-    Object.assign(fields,{work_order_id:source.id,work_order_number:source.number});
+    Object.assign(fields,{work_order_id:source.id,work_order_number:source.number,work_details:source.workDetails});
     const lines = invoiceLines();
     if (!fields.business || !fields.number || !fields.customer || lines.some(line=>!line.description)) {
       status.textContent = 'Enter a business name, invoice number, customer name, and description for each line.';
