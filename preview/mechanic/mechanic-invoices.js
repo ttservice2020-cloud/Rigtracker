@@ -27,7 +27,7 @@ const mechanicInvoices = (() => {
       row.querySelector('legend').textContent = 'Line ' + (index + 1);
       row.querySelector('button').disabled = rows.length === 1;
     }
-    addButton.disabled = rows.length >= (sourceOrder ? 51 : 50);
+    addButton.disabled = rows.length >= (sourceOrder ? 52 : 50);
   }
 
   function clearPreview() {
@@ -81,6 +81,8 @@ const mechanicInvoices = (() => {
       description: [part.name || 'Part', part.number && 'Part #' + part.number].filter(Boolean).join(' · ').slice(0, 200),
       quantity: part.quantity ?? 1, rate: Number(part.price) || 0
     }));
+    const shopService = Number(order.shop_service) || 0;
+    if (shopService > 0) lines.push({ description:'Shop service', quantity:1, rate:shopService });
     const labor = order.labor || {};
     const hourly = labor.mode === 'By time';
     if (hourly && Number(labor.hours) > 0) lines.push({ description:'Labor (hours)', quantity: Number(labor.hours), rate: Number(labor.rate) || 0 });

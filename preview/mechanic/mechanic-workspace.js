@@ -105,6 +105,8 @@ const mechanicWorkspace = (() => {
    const quantity=part.quantity??1;
    return [part.name,part.number,quantity,cash(part.price),cash(lineTotal(quantity,part.price))];
   }));
+  const shopService=Number(d.shop_service)||0;
+  if(shopService>0)valueLine(v,'Shop service',cash(shopService));
   if(labor.mode==='By time')valueLine(v,'Labor',labor.hours+' hours at '+cash(labor.rate)+' per hour');
   else valueLine(v,'Labor',cash(labor.rate));
   if(d.inspection?.inspector){
@@ -112,7 +114,7 @@ const mechanicWorkspace = (() => {
    for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(v,label,d.inspection[key]);
    addTable(v,['Component','Result'],(d.inspection.checks||[]).map(c=>[c.label,c.result]));
   }
-  const totals=orderAmounts(parts,labor);
+  const totals=orderAmounts(parts,labor,shopService);
   const summary=addTable(v,['Parts '+cash(totals.parts),'Labor '+cash(totals.labor),'Gross '+cash(totals.gross)],[]);
   summary.className='mechanic-document-totals';
   summary.setAttribute('aria-label','Customer totals');
@@ -124,10 +126,10 @@ const mechanicWorkspace = (() => {
   const whole=Math.trunc(hundredths/100);
   return whole*cents+Math.round((hundredths-whole*100)*cents/100);
  }
- function orderAmounts(parts,labor){
+ function orderAmounts(parts,labor,shopService){
   const partsCost=parts.reduce((sum,part)=>sum+lineTotal(part.quantity??1,part.price),0);
   const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
-  return {parts:partsCost,labor:laborCost,gross:partsCost+laborCost};
+  return {parts:partsCost,labor:laborCost,gross:partsCost+laborCost+shopService};
  }
  function orderTotals(kind){
   const view=el('dl');view.className='dispatch-detail-facts';
@@ -137,8 +139,8 @@ const mechanicWorkspace = (() => {
    return amount;
   });
   amounts[0].setAttribute('aria-live','polite');
-  function update(parts,labor){
-   const totals=orderAmounts(parts,labor);
+  function update(parts,labor,shopService){
+   const totals=orderAmounts(parts,labor,shopService);
    [totals.gross,totals.parts,totals.labor].forEach((value,i)=>{
     const formatted=cash(value);
     if(amounts[i].textContent!==formatted)amounts[i].textContent=formatted;
@@ -270,6 +272,7 @@ const mechanicWorkspace = (() => {
      if(!order){message.textContent='No past work order matches this customer and unit.';return}
      const values=order.data,labor=values.labor||{},pricing=values.internalPartPricing;
      for(const name of ['email','make','model','year','vin','plate','description'])copy(name,values[name]);
+     if(values.shop_service>0)copy('shop_service',values.shop_service/100);
      if(!laborEdited()){
       copy('mode',labor.mode);
       if(labor.mode==='By time')copy('hours',labor.hours);
@@ -302,13 +305,18 @@ const mechanicWorkspace = (() => {
    '<section class="mechanic-parts"><div class="mechanic-parts-heading"><h3>Parts</h3>'+
    input('part_count','Number of rows','number',(d.parts||[]).length,false,'min="0" max="'+maxParts+'" step="1" inputmode="numeric" enterkeyhint="done"')+
    input('part_markup','Parts markup (%) · Private','number',markup,false,'min="0" step=".01"')+
-   '</div><div data-parts></div></section><h3>Labor</h3><div class="form-grid fleet-account-fields">'+
+   '</div><div data-parts></div><div class="mechanic-shop-service">'+
+   input('shop_service','Shop service (USD)','number',d.shop_service>0?d.shop_service/100:'',false,'min="0" max="9999999" step=".01" inputmode="decimal"')+
+   '</div></section><h3>Labor</h3><div class="form-grid fleet-account-fields">'+
    select('mode','Labor type',['By job','By time'],d.labor?.mode||'By job')+
    input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
    input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
    '</div><div data-inspection></div>', 'Save '+labels[kind].toLowerCase(), async f=>{
     const values=data(f);
     values.unit_number=normalized(values.unit_number);
+    const shopService=cents(values.shop_service);
+    if(shopService>0)values.shop_service=shopService;
+    else delete values.shop_service;
     const pricing=partPrices(parts,f.elements.part_markup);
     if(!f.reportValidity())return;
     values.parts=pricing.parts;
@@ -330,7 +338,8 @@ const mechanicWorkspace = (() => {
   const updateTotal=()=>{
    const pricedParts=partPrices(parts,f.elements.part_markup).parts;
    const labor={mode:f.elements.mode.value,hours:f.elements.hours.value,rate:cents(f.elements.rate.value)};
-   totals.update(pricedParts,labor);
+   const service=f.elements.shop_service;
+   totals.update(pricedParts,labor,service.validity.valid?cents(service.value):0);
   };
   const count=f.elements.part_count, add=el('button','Add part');
   add.type='button';add.className='outline';
