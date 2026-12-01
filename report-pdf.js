@@ -76,10 +76,14 @@ const reportPdf = (() => {
         yield { values:cells.map(cell=>visibleText(cell.querySelector('dt'))), weights, bold:true, size:9, gap:0 };
         yield { values:cells.map(cell=>visibleText(cell.querySelector('dd'))), weights, bold:totals, size:totals?13:10, gap:7 };
       } else if (section.matches('.mechanic-document-parts')) {
+        const headers=[...section.tHead.rows[0].cells];
+        const customColumns=headers[0]?.hasAttribute('data-invoice-weight');
+        const weights=customColumns ? headers.map(cell=>Number(cell.dataset.invoiceWeight)) : [0.36,0.21,0.09,0.17,0.17];
+        const firstNumeric=customColumns ? headers.findIndex(cell=>cell.hasAttribute('data-invoice-numeric')) : 2;
         for (const row of section.rows) {
           yield {
-            values:[...row.cells].map(visibleText), weights:[0.36,0.21,0.09,0.17,0.17],
-            bold:row.parentElement.tagName==='THEAD', rightFrom:2, underline:true, gap:5
+            values:[...row.cells].map(visibleText), weights,
+            bold:row.parentElement.tagName==='THEAD', rightFrom:firstNumeric, underline:true, gap:5
           };
         }
       } else {

@@ -22,6 +22,29 @@ const mechanicInvoices = (() => {
   const money = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD' });
   let invoice, sourceOrder, submission;
 
+  function invoiceVisibility(form) {
+    const group=form.querySelector('[data-invoice-visibility]');
+    const inputs=mechanicWorkspace.invoiceVisibilityChoices.map(([key,caption])=>{
+      const label=document.createElement('label'), input=document.createElement('input');
+      input.type='checkbox';
+      input.value=key;
+      input.checked=input.defaultChecked=true;
+      label.append(input,caption);
+      group.append(label);
+      return input;
+    });
+    return {
+      hiddenFields:()=>inputs.filter(input=>!input.checked).map(input=>input.value),
+      setHiddenFields:(hidden)=>{
+        for(const input of inputs)input.checked=!Array.isArray(hidden)||!hidden.includes(input.value);
+      },
+      group,
+    };
+  }
+
+  const reviewVisibility=invoiceVisibility(form);
+  const deliveryVisibility=invoiceVisibility(deliveryForm);
+
   function updateLines() {
     const rows = [...items.children];
     for (const [index, row] of rows.entries()) {
@@ -138,6 +161,9 @@ const mechanicInvoices = (() => {
     deliveryFields.disabled = false;
     const {method, fleet, email, business} = deliveryForm.elements;
     deliveryTitle.textContent = isEstimate ? 'Send as estimate' : 'Finish as invoice';
+    deliveryVisibility.group.classList.toggle('hidden',isEstimate);
+    deliveryVisibility.group.disabled=isEstimate;
+    deliveryVisibility.setHiddenFields();
     method.querySelector('[value=email]').textContent = 'Email ' + kind;
     method.querySelector('[value=fleet]').textContent = 'Send ' + kind + ' to fleet';
     email.value = order.email || '';
@@ -159,6 +185,10 @@ const mechanicInvoices = (() => {
       if (!sameSubmission(request)) return;
       request.branding = branding;
       request.invoice = saved;
+      if(saved){
+        deliveryVisibility.setHiddenFields(saved.data.hidden_invoice_fields);
+        deliveryVisibility.group.disabled=true;
+      }
       business.value = saved?.data.business || branding.name || '';
       business.readOnly = Boolean(saved);
       method.querySelector('[value=fleet]').disabled = !fleets.length;
@@ -180,6 +210,7 @@ const mechanicInvoices = (() => {
     const request = submission;
     if (!request || !sameSubmission(request) || deliverButton.disabled || request.busy) return;
     const fields = Object.fromEntries(new FormData(deliveryForm));
+    const hiddenFields=deliveryVisibility.hiddenFields();
     const isEstimate = request.kind === 'estimate', business = fields.business?.trim();
     if (!isEstimate && !business) { deliveryStatus.textContent = 'Enter your business name.'; return; }
     request.busy = true;
@@ -210,7 +241,11 @@ const mechanicInvoices = (() => {
         request.invoice = await mechanicWorkspace.invoiceForWorkOrder(order.id);
         if (!sameSubmission(request)) return;
         if (!request.invoice) {
-          try { request.invoice = await mechanicWorkspace.saveInvoice(fromWorkOrder(order,number,business,fields.email)); }
+          try {
+            const data=fromWorkOrder(order,number,business,fields.email);
+            data.hidden_invoice_fields=hiddenFields;
+            request.invoice=await mechanicWorkspace.saveInvoice(data);
+          }
           catch(error) {
             request.invoice = await mechanicWorkspace.invoiceForWorkOrder(order.id);
             if (!request.invoice) throw error;
@@ -218,6 +253,8 @@ const mechanicInvoices = (() => {
         }
       }
       if (!sameSubmission(request)) return;
+      deliveryVisibility.setHiddenFields(request.invoice.data.hidden_invoice_fields);
+      deliveryVisibility.group.disabled=true;
 
       if (fields.method === 'fleet') {
         deliveryStatus.textContent = 'Sending invoice to fleet…';
@@ -260,6 +297,7 @@ const mechanicInvoices = (() => {
     sourceOrder = { id: order.id, number, onBack, record, branding, workDetails };
     const saved = record?.data;
     const fields = saved || fromWorkOrder(order,number,branding.name || '');
+    reviewVisibility.setHiddenFields(fields.hidden_invoice_fields);
     form.elements.number.readOnly = !saved || /^INV-[0-9]{9}$/.test(saved.number);
     form.elements.number.required = !form.elements.number.readOnly;
     for (const name of ['business','number','customer','email','issued','due','notes']) {
@@ -307,7 +345,8 @@ const mechanicInvoices = (() => {
     if (!user || accountTypeFor(user) !== 'mechanic' || !source) return;
     clearPreview();
     const fields = Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
-    Object.assign(fields,{work_order_id:source.id,work_order_number:source.number,work_details:source.workDetails});
+    Object.assign(fields,{work_order_id:source.id,work_order_number:source.number,work_details:source.workDetails,
+      hidden_invoice_fields:reviewVisibility.hiddenFields()});
     const lines = invoiceLines();
     if (!fields.business || !fields.customer || lines.some(line=>!line.description)) {
       status.textContent = 'Enter a business name, customer name, and description for each line.';

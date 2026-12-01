@@ -121,6 +121,13 @@ const mechanicWorkspace = (() => {
   if(/^Shop service$/i.test(line.description))return 'service';
   return 'part';
  }
+ const invoicePartColumns=[
+  {key:'part_description',label:'Part name',option:'Part description',weight:36,value:(_line,description)=>description},
+  {key:'part_number',label:'Part number',weight:21,value:(_line,_description,number)=>number},
+  {key:'quantity',label:'Qty',option:'Quantity',weight:9,numeric:true,value:line=>line.quantity},
+  {key:'unit_price',label:'Unit price',weight:17,numeric:true,value:line=>cash(line.rate)},
+  {key:'amount',label:'Amount',weight:17,numeric:true,value:line=>cash(line.total)},
+ ];
  function invoiceDocument(doc,brand){
   const d=doc.data, sheet=el('article');
   sheet.className='mechanic-invoice-sheet';
@@ -152,13 +159,25 @@ const mechanicWorkspace = (() => {
   const lines=d.lines||[];
   const parts=lines.filter(line=>invoiceLineKind(line)==='part');
   const charges=lines.filter(line=>invoiceLineKind(line)!=='part');
-  const partTable=addTable(sheet,['Part name','Part number','Qty','Unit price','Amount'],parts.map(line=>{
+  const hidden=new Set(usingPreview&&Array.isArray(d.hidden_invoice_fields)?d.hidden_invoice_fields:[]);
+  const columns=invoicePartColumns.filter(({key})=>key==='amount'||!hidden.has(key));
+  const partTable=addTable(sheet,columns.map(column=>column.label),parts.map(line=>{
    const [name,partNumber='']=String(line.description??'').split(' · Part #');
-   return [name,partNumber,line.quantity,cash(line.rate),cash(line.total)];
+   return columns.map(column=>column.value(line,name,partNumber));
   }));
   partTable.className='mechanic-document-parts';
+  if(hidden.size){
+   const totalWeight=columns.reduce((sum,column)=>sum+column.weight,0);
+   columns.forEach(({weight,numeric},index)=>{
+    const header=partTable.tHead.rows[0].cells[index];
+    header.dataset.invoiceWeight=weight/totalWeight;
+    header.style.width=(weight/totalWeight*100)+'%';
+    for(const row of partTable.rows)row.cells[index].style.textAlign=numeric?'right':'left';
+    if(numeric)header.dataset.invoiceNumeric='';
+   });
+  }
   if(!parts.length)sheet.append(el('p','No parts charged.'));
-  if(d.notes){sheet.append(el('h4','Job description'),el('p',d.notes))}
+  if(d.notes&&!hidden.has('job_description')){sheet.append(el('h4','Job description'),el('p',d.notes))}
   for(const charge of charges){
    const label=charge.description+(charge.quantity===1?'':' ('+charge.quantity+' × '+cash(charge.rate)+')');
    valueLine(sheet,label,cash(charge.total));
