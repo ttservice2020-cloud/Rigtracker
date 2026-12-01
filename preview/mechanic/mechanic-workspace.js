@@ -70,6 +70,7 @@ const mechanicWorkspace = (() => {
   head.append(...headings.map(v=>el('th',v)));
   const b=table.createTBody();for(const values of rows)b.insertRow().append(...values.map(v=>el('td',v)));
   host.append(table);
+  return table;
  }
  function valueLine(host,label,value){if(value!==''&&value!=null)host.append(el('p',label+': '+value))}
  function invoiceTotal(invoice){
@@ -106,12 +107,15 @@ const mechanicWorkspace = (() => {
   }));
   if(labor.mode==='By time')valueLine(v,'Labor',labor.hours+' hours at '+cash(labor.rate)+' per hour');
   else valueLine(v,'Labor',cash(labor.rate));
-  const totals=orderTotals(doc.kind);totals.update(parts,labor);v.append(totals.view);
   if(d.inspection?.inspector){
    v.append(el('h3','Annual DOT inspection'));
    for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(v,label,d.inspection[key]);
    addTable(v,['Component','Result'],(d.inspection.checks||[]).map(c=>[c.label,c.result]));
   }
+  const totals=orderAmounts(parts,labor);
+  const summary=addTable(v,['Parts '+cash(totals.parts),'Labor '+cash(totals.labor),'Gross '+cash(totals.gross)],[]);
+  summary.className='mechanic-document-totals';
+  summary.setAttribute('aria-label','Customer totals');
   return v;
  }
  function lineTotal(quantity,rate){
@@ -119,6 +123,11 @@ const mechanicWorkspace = (() => {
   const cents=Number(rate)||0;
   const whole=Math.trunc(hundredths/100);
   return whole*cents+Math.round((hundredths-whole*100)*cents/100);
+ }
+ function orderAmounts(parts,labor){
+  const partsCost=parts.reduce((sum,part)=>sum+lineTotal(part.quantity??1,part.price),0);
+  const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
+  return {parts:partsCost,labor:laborCost,gross:partsCost+laborCost};
  }
  function orderTotals(kind){
   const view=el('dl');view.className='dispatch-detail-facts';
@@ -129,9 +138,8 @@ const mechanicWorkspace = (() => {
   });
   amounts[0].setAttribute('aria-live','polite');
   function update(parts,labor){
-   const partsCost=parts.reduce((sum,part)=>sum+lineTotal(part.quantity??1,part.price),0);
-   const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
-   [partsCost+laborCost,partsCost,laborCost].forEach((value,i)=>{
+   const totals=orderAmounts(parts,labor);
+   [totals.gross,totals.parts,totals.labor].forEach((value,i)=>{
     const formatted=cash(value);
     if(amounts[i].textContent!==formatted)amounts[i].textContent=formatted;
    });
