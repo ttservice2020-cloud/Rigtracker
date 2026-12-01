@@ -42,7 +42,8 @@ const previewLab = (() => {
     signal.throwIfAborted();
     if (!result?.tokenHash) throw new Error('Preview Lab access is required.');
     const id = crypto.randomUUID();
-    const url = new URL('./', location.href);
+    const mechanic = profile.id === 'mechanic' || profile.role === 'mechanic';
+    const url = new URL(mechanic ? './preview/mechanic/' : './', location.href);
     url.searchParams.set('preview-frame', id);
     if (profile.driverApp) url.searchParams.set('app', 'driver');
     const frame = document.createElement('iframe');

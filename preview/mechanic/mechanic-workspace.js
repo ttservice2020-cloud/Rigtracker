@@ -1,0 +1,585 @@
+const mechanicWorkspace = (() => {
+ const table='mechanic_workspace', bucket='mechanic-private-records';
+ const by=id=>document.getElementById(id);
+ const page=by('mechanicWorkspacePage'), body=by('mechanicWorkspaceBody'), status=by('mechanicWorkspaceStatus');
+ const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+ const cash=n=>usd.format((Number(n)||0)/100);
+ const esc=value=>escapeHtml(value ?? '');
+ const today=()=>todayForZone(preferredZone);
+ const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
+ const orderFields=[['company','Customer company'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
+ const maxPartPrice=999999900;
+ const maxParts=50;
+ let activeTab, generation=0, invoiceSearch='';
+ function el(tag,value){const e=document.createElement(tag);if(value!=null)e.textContent=value;return e}
+ function action(label, fn){const b=el('button',label);b.type='button';b.className='outline';b.onclick=()=>void run(fn,b);return b}
+ function panel(){const p=el('section');p.className='panel';return p}
+ function row(){const r=el('div');r.className='dispatch-actions';return r}
+ function input(name,label,type='text',value='',required=false,extra=''){
+  return '<label class="field">'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required ':'')+extra+'></label>';
+ }
+ function select(name,label,options,value){
+  return '<label class="field">'+esc(label)+'<select name="'+name+'">'+options.map(o=>'<option'+(o===value?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label>';
+ }
+ function notes(name,label,value=''){return '<label class="field">'+esc(label)+'<textarea name="'+name+'" maxlength="4000">'+esc(value)+'</textarea></label>'}
+ function form(html, submitLabel, handler){
+  const f=el('form');f.className='panel';f.innerHTML=html;
+  const b=el('button',submitLabel);b.type='submit';b.className='primary-btn';f.append(b);
+  f.onsubmit=e=>{e.preventDefault();void run(()=>handler(f),b)};
+  return f;
+ }
+ async function run(fn, control){
+  const user=currentUser, version=generation;
+  if(control?.disabled)return;
+  if(control)control.disabled=true;
+  try{await fn()}catch(e){if(currentUser===user&&(version===generation||page.classList.contains('active')))status.textContent=e.message||'Could not complete that action.'}
+  finally{if(control)control.disabled=false}
+ }
+ function data(f){return Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==='string').map(([k,v])=>[k,v.trim()]))}
+ function result(r){if(r.error)throw r.error;return r.data}
+ function recordsQuery(kind){return supabaseClient.from(table).select('id,kind,serial,data,created_at').eq('kind',kind).order('serial',{ascending:false})}
+ async function list(kind){return result(await recordsQuery(kind))}
+ async function listInvoices(){
+  const user=currentUser, invoices=[], pageSize=250;
+  while(currentUser===user){
+   const next=result(await recordsQuery('invoice').range(invoices.length,invoices.length+pageSize-1));
+   invoices.push(...next);
+   if(next.length<pageSize)break;
+  }
+  return invoices;
+ }
+ async function save(kind, values, id){
+  const records=supabaseClient.from(table);
+  return result(await (id?records.update({data:values}).eq('id',id):records.insert({kind,data:values})).select('id,kind,serial,data').single());
+ }
+ async function delivery(action, extra={}){return result(await supabaseClient.rpc('mechanic_work_order_delivery',{action,...extra}))}
+ function number(doc){return doc.kind==='invoice'?doc.data.number:(doc.kind==='estimate'?'EST-':'WO-')+String(doc.serial).padStart(6,'0')}
+ function caption(doc){return labels[doc.kind]+' '+number(doc)}
+ function options(rows, label){return '<option value="">'+esc(label)+'</option>'+rows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.label)+'</option>').join('')}
+ function addTable(host, headings, rows){
+  const table=el('table'), head=table.createTHead().insertRow();
+  head.append(...headings.map(v=>el('th',v)));
+  const b=table.createTBody();for(const values of rows)b.insertRow().append(...values.map(v=>el('td',v)));
+  host.append(table);
+ }
+ function valueLine(host,label,value){if(value!==''&&value!=null)host.append(el('p',label+': '+value))}
+ function invoiceTotal(invoice){
+  return (invoice.data.lines||[]).reduce((sum,line)=>sum+(Number(line.total)||0),0);
+ }
+ function documentHeader(brand={}){
+  const v=el('div');
+  if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(brand.logo||'')){
+   const logo=el('img');logo.src=brand.logo;logo.alt='Company logo';logo.dataset.reportLogo='';logo.style.maxWidth='180px';logo.style.maxHeight='80px';v.append(logo);
+  }
+  if(brand.name)v.append(el('h2',brand.name));
+  if(brand.contact)v.append(el('p',brand.contact));
+  return v;
+ }
+ function documentView(doc,brand={}){
+  const v=el('div'),d=doc.data;v.append(documentHeader(brand));
+  v.append(el('h3',caption(doc)));
+  if(doc.kind==='invoice'){
+   valueLine(v,'From',d.business);valueLine(v,'Bill to',d.customer);valueLine(v,'Date',d.issued);valueLine(v,'Due',d.due);
+   valueLine(v,'Work order',d.work_order_number);
+   valueLine(v,'Paid on',d.paid_on);
+   const lines=d.lines||[];
+   addTable(v,['Description','Quantity','Unit price','Amount'],lines.map(l=>[l.description,l.quantity,cash(l.rate),cash(l.total)]));
+   v.append(el('h3',(d.paid_on?'Total paid: ':'Total due: ')+cash(invoiceTotal(doc))));
+   if(d.notes)v.append(el('p',d.notes));
+   return v;
+  }
+  for(const [name,label] of orderFields)if(name!=='email')valueLine(v,label,d[name]);
+  valueLine(v,'Work description',d.description);
+  const parts=d.parts||[], labor=d.labor||{};
+  addTable(v,['Part','Part number','Qty','Unit price','Amount'],parts.map(part=>{
+   const quantity=part.quantity??1;
+   return [part.name,part.number,quantity,cash(part.price),cash(lineTotal(quantity,part.price))];
+  }));
+  if(labor.mode==='By time')valueLine(v,'Labor',labor.hours+' hours at '+cash(labor.rate)+' per hour');
+  else valueLine(v,'Labor',cash(labor.rate));
+  const totals=orderTotals(doc.kind);totals.update(parts,labor);v.append(totals.view);
+  if(d.inspection?.inspector){
+   v.append(el('h3','Annual DOT inspection'));
+   for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(v,label,d.inspection[key]);
+   addTable(v,['Component','Result'],(d.inspection.checks||[]).map(c=>[c.label,c.result]));
+  }
+  return v;
+ }
+ function lineTotal(quantity,rate){
+  const hundredths=Math.round((Number(quantity)||0)*100);
+  const cents=Number(rate)||0;
+  const whole=Math.trunc(hundredths/100);
+  return whole*cents+Math.round((hundredths-whole*100)*cents/100);
+ }
+ function orderTotals(kind){
+  const view=el('dl');view.className='dispatch-detail-facts';
+  const amounts=[labels[kind]+' Total','Parts Total','Labor Total'].map(label=>{
+   const cell=el('div'), amount=el('dd');
+   cell.append(el('dt',label),amount);view.append(cell);
+   return amount;
+  });
+  amounts[0].setAttribute('aria-live','polite');
+  function update(parts,labor){
+   const partsCost=parts.reduce((sum,part)=>sum+lineTotal(part.quantity??1,part.price),0);
+   const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
+   [partsCost+laborCost,partsCost,laborCost].forEach((value,i)=>{
+    const formatted=cash(value);
+    if(amounts[i].textContent!==formatted)amounts[i].textContent=formatted;
+   });
+  }
+  return {view,update};
+ }
+ function downloadBlob(file){reportPdf.download(file)}
+ function emailDraft(recipient,subject){window.location.href='mailto:'+encodeURIComponent(recipient)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Please attach the downloaded PDF before sending.')}
+ async function brand(){return (await list('branding'))[0]?.data||{}}
+ async function documentPanel(doc, received=false){
+  const brandData=received?(doc.brand||{}):await brand();
+  const card=panel(), view=documentView(doc,brandData), actions=row();
+  card.append(view,actions);
+  const pdf=()=>reportPdf.makeFile(view,caption(doc));
+  actions.append(action('Download PDF',async()=>downloadBlob(await pdf())));
+  if(received)return card;
+  if(doc.data.email)actions.append(action('Email PDF',async()=>{
+   const file=await pdf();downloadBlob(file);
+   status.textContent='Attach '+file.name+' to the addressed email draft.';
+   emailDraft(doc.data.email,caption(doc));
+  }));
+  const destinations=await delivery('destinations');
+  if(destinations.length){
+   const picker=el('select');picker.setAttribute('aria-label','Linked recipient');picker.innerHTML=options(destinations,'Select linked profile');
+   actions.append(picker,action('Send to linked profile',async()=>{
+    if(!picker.value)throw Error('Choose a linked profile.');
+    await delivery('send',{document_id:doc.id,destination:picker.value});status.textContent='Shared '+caption(doc)+'.';
+   }));
+  }
+  return card;
+ }
+ const cents=s=>Math.round(Number(s||0)*100);
+ function addPart(host, part, markedCost, onChange, onRemove){
+  const r=el('fieldset');r.className='mechanic-part-row';r.setAttribute('aria-label','Part');
+  const cost=markedCost??part.price;
+  r.innerHTML=input('name','Part name','text',part.name||'',true)+input('part','Part number','text',part.number||'')+
+   input('quantity','Qty','number',part.quantity??1,true,'min=".01" max="99999.99" step=".01" inputmode="decimal"')+
+   input('price','Unit cost (USD)','number',cost==null?'':cost/100,true,'min="0" max="9999999" step=".01" inputmode="decimal"');
+  r.querySelector('[name=quantity]').setAttribute('aria-label','Quantity');
+  const choice=el('label'), toggle=el('input');
+  choice.className='mechanic-markup-toggle';toggle.type='checkbox';
+  toggle.name='apply_markup';toggle.checked=markedCost!=null;
+  toggle.addEventListener('change',onChange);
+  choice.append(toggle,'Apply markup');
+  function readout(label,attribute){
+   const cell=el('div'), value=el('output');
+   cell.className='mechanic-part-readout';
+   value.setAttribute(attribute,'');value.setAttribute('aria-label',label);
+   cell.append(el('span',label),value);return cell;
+  }
+  r.append(choice,readout('Unit price','data-part-price'),readout('Amount','data-part-amount'),
+   action('Remove part',()=>{r.remove();onRemove()}));
+  host.append(r);
+  return r;
+ }
+ function partPrices(host, markup){
+  const basisPoints=Math.round(Number(markup.value)*100);
+  const validRate=Number.isSafeInteger(basisPoints)&&basisPoints>=0;
+  markup.setCustomValidity(validRate?'':'Enter a valid nonnegative markup percentage.');
+  const markedCosts=[];
+  const parts=[...host.children].map(row=>{
+   const costField=row.querySelector('[name=price]'), cost=cents(costField.value);
+   const quantityField=row.querySelector('[name=quantity]');
+   const quantity=quantityField.validity.valid?Number(quantityField.value):0;
+   const marked=row.querySelector('[name=apply_markup]').checked;
+   const finalPrice=marked&&validRate?cost+Math.round(cost*basisPoints/10000):cost;
+   const validPrice=Number.isSafeInteger(finalPrice)&&finalPrice<=maxPartPrice;
+   costField.setCustomValidity(validPrice?'':'The final part price must be $9,999,999 or less.');
+   const preview=row.querySelector('[data-part-price]'), displayed=costField.value&&validPrice?cash(finalPrice):'—';
+   if(preview.textContent!==displayed)preview.textContent=displayed;
+   const amount=row.querySelector('[data-part-amount]'), extended=displayed!=='—'&&quantity?cash(lineTotal(quantity,finalPrice)):'—';
+   if(amount.textContent!==extended)amount.textContent=extended;
+   markedCosts.push(marked?cost:null);
+   return {name:row.querySelector('[name=name]').value.trim(),number:row.querySelector('[name=part]').value.trim(),
+    quantity,price:validPrice?finalPrice:0};
+  });
+  // Keep costs and markup outside the customer-facing parts array.
+  return {parts, internalPartPricing:{basisPoints,markedCosts}};
+ }
+ function orderEditor(kind, existing, template={}){
+  const d=existing?.data||template, parts=el('div');let inspectFields;
+  const pricing=d.internalPartPricing;
+  const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
+  const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
+   input('part_markup','Parts markup (%) · Private','number',markup,false,'min="0" step=".01"')+
+   '<div class="form-grid fleet-account-fields">'+
+   orderFields.map(([key,label,type])=>input(key,label,type,d[key]||'',key==='company',type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"':'maxlength="160"')).join('')+'</div>'+
+   notes('description','Work description',d.description)+
+   '<section class="mechanic-parts"><div class="mechanic-parts-heading"><h3>Parts</h3>'+
+   input('part_count','Number of rows','number',(d.parts||[]).length,false,'min="0" max="'+maxParts+'" step="1" inputmode="numeric" enterkeyhint="done"')+
+   '</div><div data-parts></div></section><h3>Labor</h3><div class="form-grid fleet-account-fields">'+
+   select('mode','Labor type',['By job','By time'],d.labor?.mode||'By job')+
+   input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
+   input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
+   '</div><div data-inspection></div>', 'Save '+labels[kind].toLowerCase(), async f=>{
+    const values=data(f);
+    const pricing=partPrices(parts,f.elements.part_markup);
+    if(!f.reportValidity())return;
+    values.parts=pricing.parts;
+    if(pricing.internalPartPricing.basisPoints||pricing.internalPartPricing.markedCosts.some(cost=>cost!=null)){
+     values.internalPartPricing=pricing.internalPartPricing;
+    }
+    values.labor={mode:values.mode,hours:values.mode==='By time'?Number(values.hours):0,rate:cents(values.rate)};
+    for(const k of ['name','part','quantity','price','mode','hours','rate','part_markup','part_count','apply_markup'])delete values[k];
+    if(inspectFields){
+     const components=[...inspectFields.querySelectorAll('select')];
+     values.inspection=Object.fromEntries([...inspectFields.querySelectorAll('input:not([type=checkbox]),textarea')].map(e=>[e.name,e.value.trim()]));
+     if(!inspectFields.querySelector('[name=qualified]').checked)throw Error('Confirm that the inspector is qualified.');
+     values.inspection.checks=components.map(e=>({label:e.dataset.component,result:e.value}));
+    }
+    const doc=await save(kind,values,existing?.id);await openTab(activeTab,doc);status.textContent=caption(doc)+' saved.';
+   });
+  const totals=orderTotals(kind);
+  f.querySelector('button[type=submit]').before(totals.view);
+  const updateTotal=()=>{
+   const pricedParts=partPrices(parts,f.elements.part_markup).parts;
+   const labor={mode:f.elements.mode.value,hours:f.elements.hours.value,rate:cents(f.elements.rate.value)};
+   totals.update(pricedParts,labor);
+  };
+  const count=f.elements.part_count, add=el('button','Add part');
+  add.type='button';add.className='outline';
+  function syncPartCount(){
+   count.value=parts.children.length;
+   add.disabled=parts.children.length>=maxParts;
+   updateTotal();
+  }
+  const addEmptyPart=()=>addPart(parts,{},null,updateTotal,syncPartCount);
+  function setPartCount(removalAllowed){
+   if(count.value===''||!count.validity.valid)return;
+   const target=Number(count.value);
+   if(target<parts.children.length&&!removalAllowed)return;
+   const removed=[...parts.children].slice(target);
+   const hasDetails=removed.some(row=>['name','part','price'].some(name=>row.querySelector('[name='+name+']').value.trim())||
+    row.querySelector('[name=apply_markup]').checked||row.querySelector('[name=quantity]').value!=='1');
+   if(!hasDetails||window.confirm('Remove the filled part rows at the end?')){
+    for(const row of removed)row.remove();
+    while(parts.children.length<target)addEmptyPart();
+   }
+   syncPartCount();
+  }
+  count.addEventListener('input',()=>setPartCount(false));
+  const commitPartCount=()=>{
+   if(count.value==='')syncPartCount();
+   else setPartCount(true);
+  };
+  count.addEventListener('change',commitPartCount);
+  count.addEventListener('keydown',event=>{
+   if(event.key!=='Enter')return;
+   event.preventDefault();
+   commitPartCount();
+  });
+  add.addEventListener('click',()=>{
+   if(parts.children.length>=maxParts)return;
+   const newPart=addEmptyPart();
+   syncPartCount();
+   newPart.querySelector('[name=name]').focus();
+  });
+  f.querySelector('[data-parts]').append(parts,add);
+  for(const [index,part] of (d.parts||[]).entries()){
+   const markedCost=pricing?.markedCosts?.[index];
+   addPart(parts,part,Number.isSafeInteger(markedCost)?markedCost:null,updateTotal,syncPartCount);
+  }
+  f.addEventListener('input',event=>{if(event.target.name!=='apply_markup')updateTotal()});
+  const updateLabor=()=>{const time=f.elements.mode.value==='By time';const hours=f.elements.hours;hours.disabled=!time;hours.required=time;hours.closest('label').hidden=!time;f.elements.rate.closest('label').firstChild.textContent=time?'Hourly rate (USD)':'Flat labor charge (USD)'};
+  f.elements.mode.addEventListener('change',()=>{updateLabor();updateTotal()});
+  updateLabor();syncPartCount();
+  if(kind==='order'){
+   const slot=f.querySelector('[data-inspection]');
+   const begin=()=>{
+    const old=d.inspection||{};
+    inspectFields=el('fieldset');
+    const title=el('legend','Annual DOT inspection');inspectFields.append(title);
+    const fields=el('div');fields.innerHTML=input('date','Inspection date','date',old.date||today(),true)+input('inspector','Qualified inspector', 'text',old.inspector||'',true)+
+     input('location','Inspection location','text',old.location||'',true)+notes('defects','Defects or repairs',old.defects)+input('signature','Inspector signature','text',old.signature||'',true)+
+     '<label><input type="checkbox" name="qualified" required '+(old.signature?'checked':'')+'> I meet the inspector qualifications.</label>';
+    inspectFields.append(fields);
+    for(const [group,items] of annualDotChecklist){
+     const section=el('fieldset');section.append(el('legend',group));
+     for(const label of items){
+      const control=el('label',label), picker=el('select');picker.dataset.component=group+': '+label;picker.required=true;
+      picker.append(...['','Pass','Needs repair','N/A'].map(v=>new Option(v||'Select result',v)));
+      picker.value=(old.checks||[]).find(c=>c.label===picker.dataset.component)?.result||'';
+      control.append(picker);section.append(control);
+     }
+     inspectFields.append(section);
+    }
+    slot.replaceChildren(inspectFields);
+   };
+   if(d.inspection)begin();else slot.append(action('Add annual DOT inspection',begin));
+  }
+  f.classList.add('mechanic-order-form');return f;
+ }
+ async function documents(kind, selected){
+  const user=currentUser,v=generation, docs=await list(kind);
+  if(v!==generation||user!==currentUser)return;
+  const controls=row();controls.append(action('New '+labels[kind].toLowerCase(),()=>openTab(activeTab,{new:true})));
+  for(const doc of docs)controls.append(action(number(doc),()=>openTab(activeTab,doc)));
+  body.append(controls);
+  if(selected?.new||!docs.length){body.append(orderEditor(kind,null,selected?.template));return}
+  const doc=selected||docs[0], card=await documentPanel(doc);
+  if(v!==generation||user!==currentUser)return;
+  card.append(action('Edit '+labels[kind].toLowerCase(),()=>{const e=orderEditor(kind,doc);card.replaceWith(e)}));
+  if(kind==='estimate')card.append(action('Create work order from estimate',()=>openTab('Work Orders',{new:true,template:doc.data})));
+  if(kind==='order'){
+   card.append(action('Generate Invoice',()=>mechanicInvoices.openFromWorkOrder(doc,number(doc),
+    ()=>run(()=>openTab('Work Orders',doc)),()=>page.classList.contains('active')&&card.isConnected)));
+   card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
+  }
+  body.append(card);
+ }
+ async function records(selected){
+  const v=generation, [uploads,orders]=await Promise.all([list('record'),list('order')]);
+  if(v!==generation)return;
+  const f=form('<h2>Upload a private record</h2>'+select('category','Category',['Receipt','Bank record','Other document'],'Receipt')+
+   '<label class="field">Work order<select name="work_order">'+options(orders.map(o=>({id:o.id,label:number(o)})),'No work order')+'</select></label>'+
+   '<label class="field">File<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx" required></label>','Upload record',async f=>{
+    const file=f.elements.file.files[0];
+    if(!file||file.size>20971520)throw Error('Choose a supported file up to 20 MB.');
+    const work=orders.find(o=>o.id===f.elements.work_order.value);
+    const path=currentUser.id+'/'+crypto.randomUUID();
+    const contentTypes={pdf:'application/pdf',jpeg:'image/jpeg',jpg:'image/jpeg',png:'image/png',webp:'image/webp',csv:'text/csv',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+    const mime=contentTypes[file.name.split('.').pop().toLowerCase()];
+    if(!mime)throw Error('Choose a PDF, image, CSV or XLSX file.');
+    result(await supabaseClient.storage.from(bucket).upload(path,file,{contentType:mime}));
+    try{await save('record',{name:file.name,path,category:f.elements.category.value,work_order:work?.id||'',order_number:work?number(work):''})}
+    catch(error){await supabaseClient.storage.from(bucket).remove([path]);throw error}
+    await openTab('Records');status.textContent='Private record saved.';
+   });
+  if(selected?.kind==='order')f.elements.work_order.value=selected.id;
+  body.append(f);
+  const card=panel();card.append(el('h2','Receipts and documents'));
+  addTable(card,['File','Category','Work order'],uploads.map(r=>[r.data.name,r.data.category,r.data.order_number||'']));
+  for(const record of uploads)card.append(action('Download '+record.data.name,async()=>{
+   const blob=result(await supabaseClient.storage.from(bucket).download(record.data.path));downloadBlob(new File([blob],record.data.name,{type:blob.type}));
+  }));
+  card.append(action('Export records spreadsheet (CSV)',()=>exportCsv('Mechanic-records.csv',
+   [['File','Category','Work order','Uploaded'],...uploads.map(r=>[r.data.name,r.data.category,r.data.order_number,r.created_at])])));
+  body.append(card);
+ }
+ async function setInvoicePayment(invoice, paidOn){
+  const version=generation, user=currentUser;
+  const updated=await updateInvoice(invoice,{...invoice.data,paid_on:paidOn});
+  if(version!==generation||user!==currentUser||!page.classList.contains('active'))return;
+  await openTab('Invoices',updated);
+  status.textContent=paidOn?'Payment recorded.':'Invoice moved to Processing.';
+ }
+ function invoicePayment(invoice){
+  if(invoice.data.paid_on)return action('Move to Processing',()=>setInvoicePayment(invoice,null));
+  return form(input('paid_on','Payment date','date',today(),true,'max="'+today()+'"'),'Mark Paid',f=>{
+   const paidOn=f.elements.paid_on.value;
+   if(!paidOn||paidOn>today())throw Error('Enter a payment date on or before today.');
+   return setInvoicePayment(invoice,paidOn);
+  });
+ }
+ async function invoices(selected){
+  const v=generation, saved=await listInvoices();
+  if(v!==generation)return;
+  const cutoff=today(), year=cutoff.slice(0,4);
+  const gross=saved.filter(invoice=>invoice.data.paid_on>=year+'-01-01'&&invoice.data.paid_on<=cutoff)
+   .reduce((sum,invoice)=>sum+invoiceTotal(invoice),0);
+  const summary=panel();
+  summary.append(el('h2','Gross income YTD'),el('strong',cash(gross)),el('p','Paid invoices in '+year));
+  const searchField=el('label','Search invoices'), search=el('input');
+  searchField.className='field';search.type='search';search.placeholder='Invoice number, customer, or work order';
+  search.value=invoiceSearch;searchField.append(search);
+  const groups=[['Processing',false],['Paid',true]].map(([heading,paid])=>{
+   const section=panel(), records=el('div');
+   records.className='dispatch-load-list';
+   section.append(el('h2',heading),records);
+   return {section,records,paid};
+  });
+  function paint(){
+   const query=invoiceSearch.trim().toLowerCase();
+   for(const {records,paid} of groups){
+    const rows=saved.filter(invoice=>Boolean(invoice.data.paid_on)===paid&&
+     [invoice.data.number,invoice.data.customer,invoice.data.work_order_number].join(' ').toLowerCase().includes(query));
+    records.replaceChildren(...rows.map(invoice=>{
+     const record=el('article'), info=el('div');record.className='dispatch-load-row';
+     info.append(el('strong',caption(invoice)));
+     const details=[invoice.data.customer,invoice.data.work_order_number,invoice.data.paid_on||invoice.data.issued,cash(invoiceTotal(invoice))]
+      .filter(Boolean).join(' · ');
+     info.append(el('p',details));
+     record.append(info,action('View Invoice',()=>openTab('Invoices',invoice)));
+     return record;
+    }));
+    if(!rows.length)records.append(el('p',query?'No invoices match this search.':paid?'No paid invoices.':'No invoices in processing.'));
+   }
+  }
+  search.addEventListener('input',()=>{invoiceSearch=search.value;paint()});
+  body.append(summary,searchField);
+  if(selected){
+   const latest=saved.find(invoice=>invoice.id===selected.id);
+   if(latest){
+    const preview=await documentPanel(latest);
+    if(v!==generation)return;
+    body.append(preview,invoicePayment(latest));
+   }
+  }
+  body.append(...groups.map(group=>group.section));paint();
+ }
+ function exportCsv(name, rows){
+  const quote=value=>{let s=String(value??'');if(/^[=+@\t\r]/.test(s)||/^-(?!\d)/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  downloadBlob(new File([rows.map(r=>r.map(quote).join(',')).join('\r\n')],name,{type:'text/csv'}));
+ }
+ async function assets(selected){
+  const v=generation, rows=await list('asset');if(v!==generation)return;
+  const d=selected?.data||{};
+  body.append(form('<h2>'+ (selected?'Edit asset':'Add asset')+'</h2>'+
+   select('type','Asset type',['Shop equipment','Tool','Customer truck','Customer trailer','Other'],d.type||'Shop equipment')+
+   input('name','Name or unit number','text',d.name||'',true,'maxlength="150"')+
+   orderFields.filter(([k])=>k!=='email').map(([k,label,t])=>input(k,label,t,d[k]||'',false,t==='number'?'min="0"':'maxlength="160"')).join('')+
+   notes('notes','Asset notes',d.notes),'Save asset',async f=>{await save('asset',data(f),selected?.id);await openTab('Assets');status.textContent='Asset saved.'}));
+  const card=panel();card.append(el('h2','Saved assets'));
+  addTable(card,['Name','Type','Company','VIN or plate'],rows.map(r=>[r.data.name,r.data.type,r.data.company,r.data.vin||r.data.plate||'']));
+  for(const r of rows)card.append(action('Edit '+r.data.name,()=>openTab('Assets',r)));body.append(card);
+ }
+ function csvRows(text){
+  const rows=[];let row=[],field='',quoted=false;
+  const source=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  for(let i=0;i<source.length;i++){
+   const c=source[i];
+   if(c==='"'){
+    if(quoted&&source[i+1]==='"'){field+='"';i++}
+    else if(quoted||field==='')quoted=!quoted;
+    else throw Error('Invalid CSV quoting.');
+   }else if(!quoted&&c===','){row.push(field);field=''}
+   else if(!quoted&&c==='\n'){row.push(field);if(row.some(Boolean))rows.push(row);row=[];field=''}
+   else field+=c;
+  }
+  if(quoted)throw Error('The CSV has an unclosed quoted value.');
+  row.push(field);if(row.some(Boolean))rows.push(row);return rows;
+ }
+ function ledgerImport(){
+  return form('<h2>Import ledger CSV</h2><p>Columns: Date (YYYY-MM-DD), Direction (Income, Expense, or Transfer), Amount, Category, and optional Description.</p><label class="field">CSV file<input name="csv" type="file" accept=".csv,text/csv" required></label>','Import CSV',async f=>{
+   const file=f.elements.csv.files[0];
+   if(!file||file.size>1048576)throw Error('Choose a CSV file no larger than 1 MB.');
+   const [head,...rows]=csvRows(await file.text()), fields=head?.map(x=>x.trim().toLowerCase())||[];
+   if(!rows.length||rows.length>500||!['date','direction','amount','category'].every(x=>fields.includes(x)))throw Error('Include the required columns and 1–500 rows.');
+   const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+   const digest=[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
+   const existing=new Set((await list('ledger')).map(r=>r.data.import_key));
+   const records=rows.map((row,i)=>{
+    const get=key=>(row[fields.indexOf(key)]||'').trim();
+    const date=get('date'), type={income:'Income',expense:'Expense',transfer:'Transfer'}[get('direction').toLowerCase()];
+    const amount=get('amount').replace(/[$,]/g,''), category=get('category'), description=get('description');
+    const stamp=new Date(date+'T00:00:00Z');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(+stamp)||stamp.toISOString().slice(0,10)!==date||
+      !type||!/^\d{1,8}(?:\.\d{1,2})?$/.test(amount)||Number(amount)<=0||!category||category.length>100||description.length>4000)
+     throw Error('Check the date, direction, amount and category on CSV line '+(i+2)+'.');
+    return {kind:'ledger',data:{date,type,amount:cents(amount),category,description,import_key:digest+':'+i}};
+   }).filter(r=>!existing.has(r.data.import_key));
+   if(records.length)result(await supabaseClient.from(table).insert(records));
+   await openTab('Ledger');status.textContent=records.length?records.length+' ledger entries imported.':'This CSV was already imported.';
+  });
+ }
+ async function ledger(selected){
+  const v=generation, [rows,invoices,orders,uploads]=await Promise.all([list('ledger'),list('invoice'),list('order'),list('record')]);
+  if(v!==generation)return;
+  const d=selected?.data||{}, links=[...invoices,...orders,...uploads].map(doc=>({id:doc.id,label:doc.kind==='record'?doc.data.name:caption(doc)}));
+  const f=form('<h2>'+ (selected?'Edit ledger entry':'Add ledger entry')+'</h2>'+
+   select('type','Direction',['Income','Expense','Transfer'],d.type||'Income')+
+   input('date','Date','date',d.date||today(),true)+input('amount','Amount (USD)','number',d.amount==null?'':d.amount/100,true,'min=".01" max="99999999" step=".01"')+
+   input('category','Category','text',d.category||'',true,'maxlength="100"')+notes('description','Description',d.description)+
+   '<label class="field">Related record<select name="reference">'+options(links,'None')+'</select></label>','Save entry',async f=>{
+    const values=data(f);values.amount=cents(values.amount);await save('ledger',values,selected?.id);await openTab('Ledger');status.textContent='Ledger entry saved.';
+   });
+  f.elements.reference.value=d.reference||'';
+  const card=panel(), filters=el('div'), entries=el('div');
+  filters.className='form-grid fleet-account-fields';filters.innerHTML=input('from','Start date','date')+input('to','End date','date');
+  const filtered=()=>rows.filter(r=>{const [a,b]=[...filters.querySelectorAll('input')].map(e=>e.value);return (!a||r.data.date>=a)&&(!b||r.data.date<=b)}).sort((a,b)=>b.data.date.localeCompare(a.data.date));
+  const sheet=(r)=>[r.data.date,r.data.type,cash(r.data.amount),r.data.category,r.data.description,links.find(l=>l.id===r.data.reference)?.label||''];
+  const headings=['Date','Direction','Amount','Category','Description','Related record'];
+  const paint=()=>{
+   const shown=filtered();const sum=type=>shown.filter(r=>r.data.type===type).reduce((n,r)=>n+Number(r.data.amount),0);
+   entries.replaceChildren(el('p','Income '+cash(sum('Income'))+' · Expenses '+cash(sum('Expense'))+' · Net '+cash(sum('Income')-sum('Expense'))));
+   addTable(entries,headings,shown.map(sheet));
+   for(const r of shown)entries.append(action('Edit '+r.data.date+' '+r.data.category,()=>openTab('Ledger',r)));
+  };
+  filters.addEventListener('change',paint);paint();
+  card.append(el('h2','Ledger activity'),filters,entries,action('Export ledger (CSV)',()=>exportCsv('Mechanic-ledger.csv',[headings,...filtered().map(sheet)])));
+  body.append(f,card,ledgerImport());
+ }
+ async function logoData(file){
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5242880)throw Error('Choose a JPG, PNG or WebP logo up to 5 MB.');
+  const image=await createImageBitmap(file);
+  try{
+   const c=el('canvas'), scale=Math.min(1,480/image.width,220/image.height);c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));
+   const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(image,0,0,c.width,c.height);
+   return c.toDataURL('image/jpeg',.75);
+  }finally{image.close()}
+ }
+ async function branding(){
+  const v=generation, doc=(await list('branding'))[0], d=doc?.data||{};if(v!==generation)return;
+  body.append(form('<h2>Document header</h2>'+input('name','Business name','text',d.name||'',false,'maxlength="150"')+
+   notes('contact','Contact details and phone',d.contact)+'<label class="field">Company logo<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
+   '<label><input name="remove_logo" type="checkbox"> Remove existing logo</label>', 'Save header',async f=>{
+    const file=f.elements.logo.files[0];const logo=file?await logoData(file):f.elements.remove_logo.checked?'':d.logo||'';
+    await save('branding',{name:f.elements.name.value.trim(),contact:f.elements.contact.value.trim(),logo},doc?.id);
+    await openTab('Document Header');status.textContent='Document header saved.';
+   }));
+ }
+ async function inbox(){
+  const v=generation, docs=await delivery('received');if(v!==generation)return;
+  if(!docs.length)body.append(el('p','No shared documents.'));
+  for(const doc of docs){const card=await documentPanel(doc,true);if(v!==generation)return;body.append(card)}
+ }
+ function renderNavigation(nav, selected){
+  nav.replaceChildren(...['Work Orders','Estimates','Annual DOT'].map(tab=>{
+   const button=action(tab,()=>tab==='Annual DOT'?annualDotInspections.openMechanic():openTab(tab));
+   button.setAttribute('aria-pressed',String(tab===selected));
+   return button;
+  }));
+ }
+ const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Invoices:invoices,Records:records,Assets:assets,Ledger:ledger,'Document Header':branding,'Shared Documents':inbox};
+ async function openTab(tab, selected){
+  if(!currentUser)return;
+  const role=accountTypeFor(currentUser);
+  if(tab!=='Shared Documents'&&role!=='mechanic')return;
+  const v=++generation;activeTab=tab;page.dataset.section=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
+  const nav=by('mechanicWorkspaceNav');
+  if(role==='mechanic'&&tab!=='Invoices')renderNavigation(nav,tab);
+  else nav.replaceChildren();
+  body.replaceChildren();status.textContent='Loading…';
+  await renderers[tab](selected);
+  if(v===generation&&status.textContent==='Loading…')status.textContent='';
+ }
+ function open(tab='Work Orders',selected){void run(()=>openTab(tab,selected))}
+ function reset(){generation++;invoiceSearch='';body.replaceChildren();status.textContent=''}
+ async function invoiceForWorkOrder(orderId){
+  return result(await supabaseClient.from(table).select('id,kind,serial,data').eq('kind','invoice')
+   .eq('data->>work_order_id',orderId).maybeSingle());
+ }
+ async function updateInvoice(existing,data){
+  const values={...data,revision:crypto.randomUUID()};
+  const query=supabaseClient.from(table).update({data:values}).eq('id',existing.id).eq('kind','invoice');
+  if(existing.data.revision)query.eq('data->>revision',existing.data.revision);
+  else query.is('data->>revision',null);
+  const updated=result(await query.select('id,kind,serial,data').maybeSingle());
+  if(!updated)throw Error('This invoice changed in another session. Reopen it before saving.');
+  return updated;
+ }
+ async function saveInvoice(data, existing){
+  if(!existing){
+   try{return await save('invoice',{...data,revision:crypto.randomUUID()})}
+   catch(error){
+    if(error.code!=='23505')throw error;
+    throw Error('This work order already has an invoice. Reopen it to view the saved version.');
+   }
+  }
+  if(existing.data.paid_on)throw Error('Move this invoice to Processing before editing it.');
+  return updateInvoice(existing,data);
+ }
+ by('mechanicWorkspaceBack').onclick=()=>{
+  const role=accountTypeFor(currentUser);
+  if(role==='fleet')showFleetSection('dashboard');
+  else if(role==='driver')showPage('dashboardPage');
+  else void openOwnRigTrackerProfile();
+ };
+ return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentHeader,renderNavigation,lineTotal};
+})();
