@@ -128,6 +128,10 @@ const mechanicWorkspace = (() => {
   {key:'unit_price',label:'Unit price',weight:17,numeric:true,value:line=>cash(line.rate)},
   {key:'amount',label:'Amount',weight:17,numeric:true,value:line=>cash(line.total)},
  ];
+ const invoiceVisibilityChoices=[
+  ...invoicePartColumns.slice(0,-1).map(({key,label,option})=>[key,option||label]),
+  ['job_description','Job description'],
+ ];
  function invoiceDocument(doc,brand){
   const d=doc.data, sheet=el('article');
   sheet.className='mechanic-invoice-sheet';
@@ -159,23 +163,21 @@ const mechanicWorkspace = (() => {
   const lines=d.lines||[];
   const parts=lines.filter(line=>invoiceLineKind(line)==='part');
   const charges=lines.filter(line=>invoiceLineKind(line)!=='part');
-  const hidden=new Set(usingPreview&&Array.isArray(d.hidden_invoice_fields)?d.hidden_invoice_fields:[]);
+  const hidden=new Set(Array.isArray(d.hidden_invoice_fields)?d.hidden_invoice_fields:[]);
   const columns=invoicePartColumns.filter(({key})=>key==='amount'||!hidden.has(key));
   const partTable=addTable(sheet,columns.map(column=>column.label),parts.map(line=>{
    const [name,partNumber='']=String(line.description??'').split(' · Part #');
    return columns.map(column=>column.value(line,name,partNumber));
   }));
   partTable.className='mechanic-document-parts';
-  if(hidden.size){
-   const totalWeight=columns.reduce((sum,column)=>sum+column.weight,0);
-   columns.forEach(({weight,numeric},index)=>{
-    const header=partTable.tHead.rows[0].cells[index];
-    header.dataset.invoiceWeight=weight/totalWeight;
-    header.style.width=(weight/totalWeight*100)+'%';
-    for(const row of partTable.rows)row.cells[index].style.textAlign=numeric?'right':'left';
-    if(numeric)header.dataset.invoiceNumeric='';
-   });
-  }
+  const totalWeight=columns.reduce((sum,column)=>sum+column.weight,0);
+  columns.forEach(({weight,numeric},index)=>{
+   const header=partTable.tHead.rows[0].cells[index];
+   header.dataset.invoiceWeight=weight/totalWeight;
+   header.style.width=(weight/totalWeight*100)+'%';
+   for(const row of partTable.rows)row.cells[index].style.textAlign=numeric?'right':'left';
+   if(numeric)header.dataset.invoiceNumeric='';
+  });
   if(!parts.length)sheet.append(el('p','No parts charged.'));
   if(d.notes&&!hidden.has('job_description')){sheet.append(el('h4','Job description'),el('p',d.notes))}
   for(const charge of charges){
@@ -840,14 +842,14 @@ const mechanicWorkspace = (() => {
    return button;
   }));
  }
- const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Invoices:invoices,Records:records,Assets:assets,Ledger:ledger,'Invoice Template':branding,'Shared Documents':inbox};
+ const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Invoices:invoices,Records:records,Parts:()=>{},Assets:assets,Ledger:ledger,'Invoice Template':branding,'Shared Documents':inbox};
  async function openTab(tab, selected){
   if(!currentUser)return;
   const role=accountTypeFor(currentUser);
   if(tab!=='Shared Documents'&&role!=='mechanic')return;
   const v=++generation;activeTab=tab;page.dataset.section=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
   const nav=by('mechanicWorkspaceNav');
-  if(role==='mechanic'&&tab!=='Invoices'&&tab!=='Invoice Template')renderNavigation(nav,tab);
+  if(role==='mechanic'&&!['Invoices','Invoice Template','Ledger','Records','Parts'].includes(tab))renderNavigation(nav,tab);
   else nav.replaceChildren();
   body.replaceChildren();status.textContent='Loading…';
   await renderers[tab](selected);
@@ -890,5 +892,5 @@ const mechanicWorkspace = (() => {
   return delivery(asEstimate?'send_estimate':'send',{document_id:documentId,destination});
  }
  return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentView,documentTitle,number,estimateFromWorkOrder,
-  invoiceWorkDetails,invoiceLineKind,deliveryFleets,sendToFleet,renderNavigation,lineTotal};
+  invoiceWorkDetails,invoiceLineKind,invoiceVisibilityChoices,deliveryFleets,sendToFleet,renderNavigation,lineTotal};
 })();
