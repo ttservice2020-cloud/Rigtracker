@@ -64,15 +64,18 @@ const previewLab = (() => {
     document.addEventListener('click', event => {
       const link = event.target.closest('a[download]');
       if (!link || !link.href.startsWith('blob:') || new URL(link.href).origin !== location.origin) return;
-      const host = window.frameElement?.closest('dialog[open]');
-      const download = host?.querySelector('[data-preview-download]');
-      if (!download || !window.frameElement.closest('.preview-lab-expanded')) return;
+      const frame = window.frameElement;
+      const host = frame?.closest('dialog.preview-lab[open]');
+      if (!host || !frame.closest('.preview-lab-expanded')) return;
       event.preventDefault();
+      // Start the download from the host document without adding a control to the preview header.
+      const download = host.ownerDocument.createElement('a');
       download.href = link.href;
       download.download = link.download;
-      download.textContent = 'Download ' + (link.download || 'file');
-      download.hidden = false;
+      download.hidden = true;
+      host.append(download);
       download.click();
+      download.remove();
     }, true);
     const session = new Promise(resolve => {
       const timeout = setTimeout(() => {
@@ -106,20 +109,11 @@ const previewLab = (() => {
     const status = dialog.querySelector('[data-preview-status]');
     const add = dialog.querySelector('[data-preview-add]');
     const form = dialog.querySelector('[data-preview-create]');
-    const download = dialog.querySelector('[data-preview-download]');
     const lifetime = new AbortController();
     const displayed = new Set();
     let selected;
 
-    function clearDownload() {
-      if (!download) return;
-      download.hidden = true;
-      download.removeAttribute('href');
-      download.removeAttribute('download');
-    }
-
     function showGrid() {
-      clearDownload();
       const previous = selected;
       selected = undefined;
       previous?.classList.remove('preview-lab-expanded');
@@ -209,7 +203,6 @@ const previewLab = (() => {
     close.onclick = () => dialog.close();
     dialog.addEventListener('close', () => {
       lifetime.abort();
-      clearDownload();
       grid.replaceChildren();
       grid.classList.remove('preview-lab-has-selection');
       if (form) { form.reset(); form.hidden = true; }
