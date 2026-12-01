@@ -552,7 +552,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <span>RigTracker Pro</span>
  </div>
  <span class="site-split-pane-title">Second pane</span>
- <div class="top-actions"><span id="accountLabel">Owner Op</span><span class="hidden" id="officeEmployeeIdentity"></span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="hidden" type="button" id="sharedMechanicDocumentsButton" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button><button class="outline hidden no-print" id="siteSplitButton" type="button" aria-pressed="false" aria-controls="siteSplitCompanion">Split View</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" id="accountSignOutButton" onclick="signOut({remindClock:true})">Sign Out</button></div>
+ <div class="top-actions"><span id="accountLabel">Owner Op</span><span class="hidden" id="officeEmployeeIdentity"></span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="outline hidden no-print" id="siteSplitButton" type="button" aria-pressed="false" aria-controls="siteSplitCompanion">Split View</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" id="accountSignOutButton" onclick="signOut({remindClock:true})">Sign Out</button></div>
 </header>
 <div class="hidden no-print" id="fleetAdminTop">
  <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
@@ -594,6 +594,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    </details>
    <button type="button" data-fleet-page="driverLoadsPage driverLoadDetailPage" onclick="fleetAdminDriver.open('loads')">My Loads</button>
    <button type="button" data-fleet-page="fleetAdminDriverPage" onclick="fleetAdminDriver.open()">My Driver Profile</button>
+   <button type="button" data-fleet-page="mechanicWorkspacePage" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button>
    <button type="button" id="fleetCompanyRecordsOpen" aria-haspopup="dialog" aria-controls="fleetCompanyRecordsDialog">Company Records</button>
    <button type="button" data-fleet-page="hrTaxFormsPage" onclick="showFleetSection('hr')">HR</button>
   </div>
@@ -655,15 +656,16 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div class="card stat"><div class="stat-label">Net Payout</div><div class="stat-value" id="dashNet">$0.00</div></div>
    <div class="card stat"><div class="stat-label">Per Diem Nights</div><div class="stat-value" id="dashNights">0</div></div>
   </div>
-  <div class="employee-setup-actions">
+  <nav class="employee-setup-actions" aria-label="Owner-operator navigation">
     <button class="outline" type="button" onclick="openOwnRigTrackerProfile()">RigTracker Profile</button>
     <button class="primary-btn" id="ownerDriverLoadsButton" type="button" onclick="driverLoadWorkflow.open()">Loads</button>
     <button class="outline" type="button" onclick="ownerOpTools.openTrucks()">Truck Profiles</button>
     <button class="outline" type="button" onclick="ownerOpTools.openFleet()">My Fleet</button>
     <button class="outline" type="button" onclick="companyDriverTools.openDocuments()">Documents</button>
+    <button class="outline" type="button" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button>
     <button class="outline" type="button" onclick="companyMessaging.open()">Messages</button>
     <button class="outline" type="button" onclick="companySafety.open()">Safety</button>
-   </div>
+   </nav>
    <h2>What would you like to do?</h2>
   <div class="grid tiles" style="margin-top:16px">
    <article class="tile"><div><h3>Settlement Entry</h3><p>Enter a settlement and itemized deductions.</p></div><button class="primary-btn" onclick="showPage('settlementPage')">Make a Settlement</button></article>
@@ -2718,7 +2720,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-workflow.js?v=load-info-order-1"></script>
 <script src="./fleet-admin-driver.js?v=1"></script>
 <script src="./company-safety.js?v=hazmat-1"></script>
-<script src="./driver-app.js?v=site-split-1"></script>
+<script src="./driver-app.js?v=shared-documents-1"></script>
 <script src="./driver-notifications.js?v=preview-lab-1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
 <dialog id="fleetLiveViewDialog" aria-labelledby="fleetLiveViewTitle">
@@ -3086,7 +3088,6 @@ async function openSignedInApp(user){
  header.classList.toggle('fleet-header',accountType==='fleet');
  document.getElementById('accountLabel').textContent=accountLabels[accountType];
  document.getElementById('mechanicWorkspaceButton').classList.toggle('hidden',accountType!=='mechanic');
- document.getElementById('sharedMechanicDocumentsButton').classList.toggle('hidden',!['fleet','driver'].includes(accountType));
  if(passwordRecoveryRequested){
   openRigTrackerPasswordChange(false);
   return;
