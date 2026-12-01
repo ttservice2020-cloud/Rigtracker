@@ -101,10 +101,11 @@ const mechanicWorkspace = (() => {
   for(const [name,label] of orderFields)if(name!=='email')valueLine(v,label,d[name]);
   valueLine(v,'Work description',d.description);
   const parts=d.parts||[], labor=d.labor||{};
-  addTable(v,['Part','Part number','Qty','Unit price','Amount'],parts.map(part=>{
+  const partTable=addTable(v,['Part','Part number','Qty','Unit price','Amount'],parts.map(part=>{
    const quantity=part.quantity??1;
    return [part.name,part.number,quantity,cash(part.price),cash(lineTotal(quantity,part.price))];
   }));
+  partTable.className='mechanic-document-parts';
   const shopService=Number(d.shop_service)||0;
   if(shopService>0)valueLine(v,'Shop service',cash(shopService));
   if(labor.mode==='By time')valueLine(v,'Labor',labor.hours+' hours at '+cash(labor.rate)+' per hour');
