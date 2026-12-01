@@ -207,12 +207,12 @@ const mechanicWorkspace = (() => {
   const pricing=d.internalPartPricing;
   const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
   const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
-   input('part_markup','Parts markup (%) · Private','number',markup,false,'min="0" step=".01"')+
    '<div class="form-grid fleet-account-fields">'+
    orderFields.map(([key,label,type])=>input(key,label,type,d[key]||'',key==='company',type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"':'maxlength="160"')).join('')+'</div>'+
    notes('description','Work description',d.description)+
    '<section class="mechanic-parts"><div class="mechanic-parts-heading"><h3>Parts</h3>'+
    input('part_count','Number of rows','number',(d.parts||[]).length,false,'min="0" max="'+maxParts+'" step="1" inputmode="numeric" enterkeyhint="done"')+
+   input('part_markup','Parts markup (%) · Private','number',markup,false,'min="0" step=".01"')+
    '</div><div data-parts></div></section><h3>Labor</h3><div class="form-grid fleet-account-fields">'+
    select('mode','Labor type',['By job','By time'],d.labor?.mode||'By job')+
    input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
