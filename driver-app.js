@@ -1,25 +1,11 @@
 const rigTrackerApp = (() => {
-  const nav = document.getElementById('driverAppNav');
   const dialog = document.getElementById('driverInstallDialog');
   const teamLinks = document.querySelectorAll('[data-company-team-link]');
-  const tabs = new Map([...nav.querySelectorAll('[data-driver-tab]')].map(control => [control.dataset.driverTab, control]));
-  const sections = {
-    company: {
-      driverLoadsPage: 'loads', driverLoadDetailPage: 'loads', companyMessagesPage: 'messages', driverDocumentsPage: 'settlements',
-      rigTrackerProfilePage: 'profile', ownDriverDocumentsPage: 'profile', companyDriverClockPage: 'profile', companySafetyPage: 'safety'
-    },
-    driver: {
-      driverLoadsPage: 'loads', driverLoadDetailPage: 'loads', spreadsheetPage: 'settlements', settlementPage: 'settlements',
-      dashboardPage: 'dashboard', rigTrackerProfilePage: 'dashboard', ownDriverDocumentsPage: 'dashboard', mechanicWorkspacePage: 'dashboard', taxPage: 'dashboard', perDiemPage: 'dashboard',
-      ownerEscrowPage: 'dashboard', ownerSettlementDeductionsPage: 'settlements', companySafetyPage: 'safety',
-      ownerOpTrucksPage: 'trucks', companyMessagesPage: 'messages'
-    }
+  const badgeTargets = {
+    loads: [['ownerDriverLoadsButton','Loads'],['profileDriverLoadsButton','Loads']],
+    messages: [['ownerDriverMessagesButton','Messages'],['companyDriverMessagesButton','Messages']],
+    settlements: [['ownerOpSettlementsNav','Pay Settlements'],['companyDriverPayButton','Pay Settlements']]
   };
-  const allowedTabs = {
-    company: new Set(['loads', 'messages', 'settlements', 'safety', 'profile']),
-    driver: new Set(['loads', 'messages', 'settlements', 'safety', 'trucks', 'dashboard'])
-  };
-  let currentPage;
   let role;
   let verifiedCompanyProfile = false;
   let installPrompt;
@@ -33,64 +19,33 @@ const rigTrackerApp = (() => {
   }
 
   function pageChanged(page, account) {
-    currentPage = page;
     role = account;
-    const active = sections[role]?.[page];
-    for (const link of teamLinks) link.classList.toggle('hidden', role !== 'company' || !verifiedCompanyProfile);
-    if (!active || (role === 'company' && !verifiedCompanyProfile)) {
-      nav.classList.add('hidden');
-      delete document.body.dataset.driverApp;
-      return;
-    }
-    for (const [tab, control] of tabs) {
-      control.hidden = !allowedTabs[role].has(tab);
-      if (tab === active) control.setAttribute('aria-current', 'page');
-      else control.removeAttribute('aria-current');
-    }
-    nav.classList.remove('hidden');
-    document.body.dataset.driverApp = role;
+    for (const link of teamLinks) link.classList.toggle('hidden', !page || role !== 'company' || !verifiedCompanyProfile);
   }
 
   function companyReady() {
     verifiedCompanyProfile = true;
-    pageChanged(currentPage, role);
+    for (const link of teamLinks) link.classList.toggle('hidden', role !== 'company');
   }
 
   function badge(tab, value, description = '') {
-    const control = tabs.get(tab);
-    const indicator = control.querySelector('.driver-app-badge');
-    indicator.hidden = !value;
-    indicator.textContent = value > 99 ? '99+' : value || '';
-    const label = control.firstChild.textContent.trim();
-    if (value) {
-      const descriptionWithCount = typeof value === 'number' ? value + ' ' + description : description;
-      control.setAttribute('aria-label', label + ', ' + descriptionWithCount);
-    } else {
-      control.removeAttribute('aria-label');
+    for (const [id,label] of badgeTargets[tab]) {
+      const control = document.getElementById(id);
+      if (!control) continue;
+      if (value) {
+        const detail = typeof value === 'number' ? value + ' ' + description : description;
+        control.setAttribute('aria-label', label + ', ' + detail);
+      } else {
+        control.removeAttribute('aria-label');
+      }
     }
   }
 
   function reset() {
     verifiedCompanyProfile = false;
     pageChanged(null, null);
-    for (const tab of ['loads', 'messages', 'settlements']) badge(tab, 0);
+    for (const tab of Object.keys(badgeTargets)) badge(tab, 0);
   }
-
-  nav.addEventListener('click', event => {
-    const control = event.target.closest('[data-driver-tab]');
-    const tab = control?.dataset.driverTab;
-    if (!allowedTabs[role]?.has(tab) || control.getAttribute('aria-current') === 'page') return;
-    if (tab === 'loads') void driverLoadWorkflow.open();
-    if (tab === 'messages') void companyMessaging.open();
-    if (tab === 'safety') void companySafety.open();
-    if (tab === 'settlements') {
-      if (role === 'company') void companyDriverTools.openSettlements();
-      else showPage('spreadsheetPage');
-    }
-    if (tab === 'profile') showPage('rigTrackerProfilePage');
-    if (tab === 'trucks') void ownerOpTools.openTrucks();
-    if (tab === 'dashboard') showPage('dashboardPage');
-  });
 
   function installSteps() {
     const agent = navigator.userAgent;

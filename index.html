@@ -154,7 +154,7 @@ main:has(> #appScreen.site-split){max-width:none;padding-inline:clamp(8px,1vw,20
 [data-site-split-pane] main{padding-inline:clamp(8px,2vw,20px)}
 @media(max-width:899px){
  #appScreen.site-split{grid-template-columns:minmax(0,1fr);grid-template-areas:"primary" "companion"}
- #appTop:has(+ main > #appScreen.site-split),#siteSplitCompanion{position:relative;top:auto}
+ #siteSplitCompanion{position:relative;top:auto}
  #siteSplitDivider{display:none}
  #siteSplitFrame{height:75dvh;min-height:320px}
 }
@@ -263,8 +263,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .fleet-account-page form button{margin-top:14px}
 .fleet-workspace{max-width:1180px;margin:0 auto}
 .fleet-dashboard-layout{display:grid;gap:20px}
-#appTop:has(#fleetAdminTop:not(.hidden),#employeeTop:not(.hidden)){position:sticky;top:0;z-index:30;background:var(--black)}
-#fleetAdminTop,#employeeTop{max-width:1440px;margin:0 auto;padding:12px 3% 8px}
+#appTop:has(#fleetAdminTop:not(.hidden),#employeeTop:not(.hidden),#ownerOpTop:not(.hidden)){position:sticky;top:0;z-index:30;background:var(--black)}
+#fleetAdminTop,#employeeTop,#ownerOpTop{max-width:1440px;margin:0 auto;padding:12px 3% 8px}
 #employeeNavRow :is(.office-nav-tools,[data-office-group],.fleet-tools-grid):not(.hidden){display:contents}
 #employeeNavRow [data-office-tool]{display:flex;flex:1 0 auto;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--white);white-space:nowrap;font-weight:700;font-size:14px}
 #employeeNavRow [data-office-tool]:hover{background:#14263b}
@@ -273,9 +273,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 @media(max-width:520px), (max-width:900px) and (max-height:440px){
  #employeeNavRow [data-office-tool]{flex-basis:calc((100% - 6px)/3);flex-direction:column;gap:2px;padding:4px;line-height:1.15;text-align:center;white-space:normal;overflow-wrap:anywhere}
  #employeeNavRow #officeDashboardTools small{margin-inline-start:0;text-align:center}
-}
-@media(max-width:900px) and (max-height:440px){
- #appTop:has(#fleetAdminTop:not(.hidden),#employeeTop:not(.hidden)){position:relative}
 }
 @media(min-width:521px) and (max-width:900px) and (max-height:440px){
  #employeeNavRow [data-office-tool]{flex-basis:calc((100% - 12px)/5)}
@@ -419,8 +416,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  .fleet-tool{padding:10px;font-size:14px}
 }
 .fleet-account-fields{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px}
-#rigTrackerProfileDetails[data-mechanic-view="dashboard"] > #ownRigTrackerProfileForm,
-#rigTrackerProfileDetails[data-mechanic-view="profile"] > :not(#mechanicProfileNavigation, #ownRigTrackerProfileForm){display:none}
 .fleet-employee-id-control{display:flex;flex-wrap:wrap;gap:8px}
 .fleet-employee-id-control input{flex:1 1 8rem;min-width:0}
 .fleet-employee-id-control button{flex:none}
@@ -541,7 +536,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </style>
 <link rel="stylesheet" href="./dispatch.css?v=compact-tabs-1">
 <link rel="stylesheet" href="./annual-dot-inspections.css?v=work-orders-1">
-<link rel="stylesheet" href="./driver-app.css?v=hazmat-1">
+<link rel="stylesheet" href="./driver-app.css?v=top-nav-1">
 <link rel="stylesheet" href="./office-tools.css?v=withholding-forms-1">
 </head>
 <body>
@@ -603,8 +598,29 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <div class="hidden no-print" id="employeeTop">
  <nav class="fleet-admin-nav" aria-label="Employee navigation">
   <div class="fleet-admin-nav-row" id="employeeNavRow">
-   <button class="hidden" id="officeDashboardNav" type="button" onclick="officeTools.openDashboard()">Dashboard</button>
-   <button class="hidden" id="companyDriverDashboardNav" type="button" onclick="openOwnRigTrackerProfile()">Dashboard</button>
+  </div>
+ </nav>
+</div>
+<div class="hidden no-print" id="ownerOpTop">
+ <nav class="fleet-admin-nav" id="ownerOpNav" aria-label="Owner-operator navigation">
+  <div class="fleet-admin-nav-row">
+   <button type="button" data-owner-page="rigTrackerProfilePage" onclick="openOwnRigTrackerProfile()">My Profile</button>
+   <button type="button" id="ownerDriverLoadsButton" data-owner-page="driverLoadsPage driverLoadDetailPage" onclick="driverLoadWorkflow.open()">Loads</button>
+   <button type="button" data-owner-page="ownerOpTrucksPage" onclick="ownerOpTools.openTrucks()">Truck Profiles</button>
+   <button type="button" data-owner-page="ownerOpFleetPage fleetWorkspace" onclick="ownerOpTools.openFleet()">My Fleet</button>
+   <button type="button" data-owner-page="ownDriverDocumentsPage" onclick="companyDriverTools.openDocuments()">Documents</button>
+   <button type="button" data-owner-page="mechanicWorkspacePage" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button>
+   <button type="button" id="ownerDriverMessagesButton" data-owner-page="companyMessagesPage" onclick="companyMessaging.open()">Messages</button>
+   <button type="button" data-owner-page="companySafetyPage" onclick="companySafety.open()">Safety</button>
+   <details class="fleet-admin-menu">
+    <summary>Finances</summary>
+    <div class="fleet-admin-menu-items">
+     <button type="button" data-owner-page="settlementPage" onclick="showPage('settlementPage')">Settlement Entry</button>
+     <button type="button" id="ownerOpSettlementsNav" data-owner-page="spreadsheetPage ownerSettlementDeductionsPage" onclick="showPage('spreadsheetPage')">Pay Settlements</button>
+     <button type="button" data-owner-page="perDiemPage" onclick="showPage('perDiemPage')">Per Diem Log</button>
+     <button type="button" data-owner-page="taxPage" onclick="showPage('taxPage')">Tax Forms</button>
+    </div>
+   </details>
   </div>
  </nav>
 </div>
@@ -656,16 +672,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div class="card stat"><div class="stat-label">Net Payout</div><div class="stat-value" id="dashNet">$0.00</div></div>
    <div class="card stat"><div class="stat-label">Per Diem Nights</div><div class="stat-value" id="dashNights">0</div></div>
   </div>
-  <nav class="employee-setup-actions" aria-label="Owner-operator navigation">
-    <button class="outline" type="button" onclick="openOwnRigTrackerProfile()">RigTracker Profile</button>
-    <button class="primary-btn" id="ownerDriverLoadsButton" type="button" onclick="driverLoadWorkflow.open()">Loads</button>
-    <button class="outline" type="button" onclick="ownerOpTools.openTrucks()">Truck Profiles</button>
-    <button class="outline" type="button" onclick="ownerOpTools.openFleet()">My Fleet</button>
-    <button class="outline" type="button" onclick="companyDriverTools.openDocuments()">Documents</button>
-    <button class="outline" type="button" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button>
-    <button class="outline" type="button" onclick="companyMessaging.open()">Messages</button>
-    <button class="outline" type="button" onclick="companySafety.open()">Safety</button>
-   </nav>
    <h2>What would you like to do?</h2>
   <div class="grid tiles" style="margin-top:16px">
    <article class="tile"><div><h3>Settlement Entry</h3><p>Enter a settlement and itemized deductions.</p></div><button class="primary-btn" onclick="showPage('settlementPage')">Make a Settlement</button></article>
@@ -1621,11 +1627,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    </div></div>
    <div id="rigTrackerProfileStatus" class="panel" role="status"></div>
    <div class="hidden" id="rigTrackerProfileDetails">
-    <nav class="employee-setup-actions hidden" id="mechanicProfileNavigation" aria-label="Mechanic dashboard">
-     <button class="outline" type="button" id="mechanicDashboardTab" aria-pressed="true">Dashboard</button>
-     <button class="outline" type="button" id="mechanicMyProfileTab" aria-pressed="false" aria-controls="ownRigTrackerProfileForm">My Profile</button>
-    </nav>
     <div class="employee-setup-actions">
+     <button class="outline hidden" type="button" id="mechanicMyProfileTab" onclick="showPage('rigTrackerProfilePage')">My Profile</button>
+     <button class="outline hidden" type="button" id="companyDriverProfileNav" onclick="showPage('rigTrackerProfilePage')">My Profile</button>
+     <button class="outline hidden" type="button" id="companyDriverSafetyNav" onclick="companySafety.open()">Safety</button>
      <button class="primary-btn hidden" id="profileDriverLoadsButton" type="button" onclick="driverLoadWorkflow.open()">Loads</button>
      <button class="outline hidden" type="button" id="ownDriverDocumentsButton" onclick="companyDriverTools.openDocuments()">Documents</button>
      <button class="outline hidden" type="button" id="ownDriverSettlementsButton" onclick="showPage('spreadsheetPage')">Pay Settlements</button>
@@ -2375,17 +2380,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <div id="fleetOnlineList" class="dispatch-load-list"></div>
  <button class="outline" id="fleetOnlineRefresh" type="button">Refresh</button>
 </dialog>
-<nav class="driver-app-nav hidden no-print" id="driverAppNav" aria-label="Driver navigation">
- <div class="driver-app-tabs">
-  <button type="button" data-driver-tab="loads">Loads<span class="driver-app-badge" hidden aria-hidden="true"></span></button>
-  <button type="button" data-driver-tab="messages">Messages<span class="driver-app-badge" hidden aria-hidden="true"></span></button>
-  <button type="button" data-driver-tab="settlements">Settlements<span class="driver-app-badge" hidden aria-hidden="true"></span></button>
-  <button type="button" data-driver-tab="safety">Safety</button>
-  <button type="button" data-driver-tab="trucks">Trucks</button>
-  <button type="button" data-driver-tab="profile">Profile</button>
-  <button type="button" data-driver-tab="dashboard">Dashboard</button>
- </div>
-</nav>
 <dialog class="driver-install-dialog" id="driverInstallDialog" aria-labelledby="driverInstallTitle">
  <h2 id="driverInstallTitle">Install RigTracker Pro</h2>
  <p id="driverInstallSteps"></p>
@@ -2684,7 +2678,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch-preview-lab-v2.js?v=site-split-2"></script>
-<script src="./linked-profiles.js?v=work-order-invoice-1"></script>
+<script src="./linked-profiles.js?v=top-nav-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
  <div id="annualDotDialogContent"></div>
@@ -2711,7 +2705,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./mechanic-invoices.js?v=work-order-invoice-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
-<script src="./company-messages.js?v=realtime-1"></script>
+<script src="./company-messages.js?v=top-nav-1"></script>
 <script src="./driver-document-scan.js?v=1"></script>
 <script src="./driver-paperwork.js?v=document-scan-1"></script>
 <script src="./payroll-withholding-forms.js?v=document-scan-1"></script>
@@ -2720,7 +2714,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./driver-workflow.js?v=load-info-order-1"></script>
 <script src="./fleet-admin-driver.js?v=1"></script>
 <script src="./company-safety.js?v=hazmat-1"></script>
-<script src="./driver-app.js?v=shared-documents-1"></script>
+<script src="./driver-app.js?v=top-nav-1"></script>
 <script src="./driver-notifications.js?v=preview-lab-1"></script>
 <script src="./fleet-bol-payments.js?v=load-processing-1"></script>
 <dialog id="fleetLiveViewDialog" aria-labelledby="fleetLiveViewTitle">
@@ -2780,6 +2774,7 @@ function showPage(id){
  closeFleetAdminMenus();
  syncFleetAdminNav(id);
  syncEmployeeNav(id);
+ syncOwnerOpNav(id);
  siteSplitView.sync(id);
  fleetDispatchApp.pageChanged();
  fleetBolPayments.pageChanged();
@@ -2808,8 +2803,8 @@ officeNavTools.querySelectorAll('[data-office-group] > h2').forEach(heading=>hea
 employeeNavRow.append(officeNavTools);
 document.getElementById('fleetEmployeePage').append(document.getElementById('officeNoTools'));
 const employeeProfileNavItems={
- company:['profileDriverLoadsButton','ownDriverDocumentsButton','companyDriverPayButton','ownDriverTaxButton','companyDriverClockButton','companyDriverMessagesButton'],
- mechanic:['mechanicDashboardTab','mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoicesButton','mechanicAnnualDotButton']
+ company:['companyDriverProfileNav','profileDriverLoadsButton','ownDriverDocumentsButton','companyDriverPayButton','ownDriverTaxButton','companyDriverClockButton','companyDriverMessagesButton','companyDriverSafetyNav'],
+ mechanic:['mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoicesButton','mechanicAnnualDotButton']
 };
 const employeeProfileNavHomes=new Map(Object.values(employeeProfileNavItems).flat().map(id=>{
  const button=document.getElementById(id);
@@ -2827,18 +2822,14 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
   for(const id of employeeProfileNavItems[role]||[])employeeNavRow.append(document.getElementById(id));
   employeeNavRole=role;
  }
- const officeDashboard=document.getElementById('officeDashboardNav');
- const driverDashboard=document.getElementById('companyDriverDashboardNav');
- officeDashboard.classList.toggle('hidden',role!=='employee'||officeTools.has('dispatch'));
- driverDashboard.classList.toggle('hidden',role!=='company');
- officeDashboard.setAttribute('aria-current',page==='fleetEmployeePage'?'page':'false');
- driverDashboard.setAttribute('aria-current',page==='rigTrackerProfilePage'?'page':'false');
  const profileDetails=document.getElementById('rigTrackerProfileDetails');
  const profileReady=Boolean(employeeProfileNavItems[role])&&!profileDetails.classList.contains('hidden');
+ if(role==='company'){
+  document.getElementById('companyDriverProfileNav').setAttribute('aria-current',page==='rigTrackerProfilePage'?'page':'false');
+  document.getElementById('companyDriverSafetyNav').setAttribute('aria-current',page==='companySafetyPage'?'page':'false');
+ }
  if(role==='mechanic'){
-  const currentView=page==='rigTrackerProfilePage'?profileDetails.dataset.mechanicView:null;
-  document.getElementById('mechanicDashboardTab').setAttribute('aria-pressed',String(currentView==='dashboard'));
-  document.getElementById('mechanicMyProfileTab').setAttribute('aria-pressed',String(currentView==='profile'));
+  document.getElementById('mechanicMyProfileTab').setAttribute('aria-current',page==='rigTrackerProfilePage'?'page':'false');
   const workspace=document.getElementById('mechanicWorkspacePage');
   document.getElementById('mechanicInvoicesButton').setAttribute('aria-current',page===workspace.id&&workspace.dataset.section==='Invoices'?'page':'false');
  }
@@ -3170,6 +3161,7 @@ async function signOut({remindClock=false,local=false}={}){
   siteSplitView.close();
   siteSplitView.sync();
   syncEmployeeNav();
+  syncOwnerOpNav();
   resetSettlementForm();
   document.getElementById('appHeader').classList.add('hidden');
   document.getElementById('appScreen').classList.add('hidden');
@@ -3530,7 +3522,18 @@ const fleetSectionTitles={dashboard:'Fleet Admin Dashboard',dispatch:'Dispatch',
 const fleetAdminTop=document.getElementById('fleetAdminTop');
 const fleetAdminNav=document.getElementById('fleetAdminNav');
 const fleetAdminNavRow=document.getElementById('fleetAdminNavRow');
-const fleetAdminMenus=[...fleetAdminNav.querySelectorAll('details')];
+const ownerOpTop=document.getElementById('ownerOpTop');
+const ownerOpNav=document.getElementById('ownerOpNav');
+const fleetAdminMenus=[...fleetAdminNav.querySelectorAll('details'),...ownerOpNav.querySelectorAll('details')];
+function syncOwnerOpNav(page=document.querySelector('.page.active')?.id){
+ const visible=Boolean(currentUser&&accountTypeFor(currentUser)==='driver'&&page&&page!=='rigTrackerPasswordPage');
+ ownerOpTop.classList.toggle('hidden',!visible);
+ if(!visible)return;
+ for(const button of ownerOpNav.querySelectorAll('[data-owner-page]')){
+  if(button.dataset.ownerPage.split(' ').includes(page))button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ }
+}
 const fleetDashboard=document.getElementById('fleetDashboard');
 const fleetDashboardActions=document.getElementById('fleetDashboardActions');
 const fleetMessagingMenu=document.getElementById('fleetMessagingMenu');
@@ -3588,7 +3591,7 @@ function handleFleetMenuKeydown(event){
  closeFleetAdminMenus();
  menu.querySelector('summary').focus();
 }
-for(const container of [fleetAdminNav,fleetDashboardActions]){
+for(const container of [fleetAdminNav,fleetDashboardActions,ownerOpNav]){
  container.addEventListener('click',handleFleetMenuClick);
  container.addEventListener('keydown',handleFleetMenuKeydown);
 }

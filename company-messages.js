@@ -2,7 +2,7 @@ const companyMessaging = (() => {
   const byId = id => document.getElementById(id);
   const teamChannels = ['dispatch', 'safety', 'maintenance'];
   const channels = { dispatch: 'Dispatch', maintenance: 'Maintenance', safety: 'Safety', private: 'Private' };
-  const badges = ['companyDriverMessagesButton','companyFleetMessagesButton','companyDispatchMessagesButton','companyOfficeMessagesButton'];
+  const badges = ['ownerDriverMessagesButton','companyDriverMessagesButton','companyFleetMessagesButton','companyDispatchMessagesButton','companyOfficeMessagesButton'];
   const boardLabel = id => {
     if (id === 'companyDispatchMessagesButton') return 'Driver Message Board';
     if (id === 'companyFleetMessagesButton' || id === 'companyOfficeMessagesButton') return 'Driver Messages';
@@ -633,7 +633,10 @@ const companyMessaging = (() => {
     byId('companyMessageThread').classList.add('hidden');
     byId('companyMessageWatchSettings').open = false;
     byId('companyMessageWatchSettings').classList.add('hidden');
-    for (const id of badges) byId(id).textContent = boardLabel(id);
+    for (const id of badges) {
+      const control = byId(id);
+      if (control) control.textContent = boardLabel(id);
+    }
     if (byId('mechanicMessagesButton')) byId('mechanicMessagesButton').textContent = 'Messages';
   }
   function messageArrived() {

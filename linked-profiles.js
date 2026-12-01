@@ -289,29 +289,6 @@ document.getElementById('ownerMechanicLinkForm')?.addEventListener('submit',even
  void updateOwnerMechanicConnections('link',{link_key},event.currentTarget.querySelector('button[type="submit"]'));
 });
 
-const mechanicProfileNavigation=document.getElementById('mechanicProfileNavigation');
-const mechanicDashboardTab=document.getElementById('mechanicDashboardTab');
-const mechanicMyProfileTab=document.getElementById('mechanicMyProfileTab');
-
-function showMechanicProfileView(view){
- if(!mechanicProfileNavigation||!mechanicDashboardTab||!mechanicMyProfileTab)return;
- const details=document.getElementById('rigTrackerProfileDetails');
- mechanicProfileNavigation.classList.toggle('hidden',!view);
- if(view)details.dataset.mechanicView=view;
- else delete details.dataset.mechanicView;
- mechanicDashboardTab.setAttribute('aria-pressed',String(view==='dashboard'));
- mechanicMyProfileTab.setAttribute('aria-pressed',String(view==='profile'));
-}
-
-function openMechanicProfileView(view){
- if(accountTypeFor(currentUser)!=='mechanic')return;
- showMechanicProfileView(view);
- showPage('rigTrackerProfilePage');
-}
-
-mechanicDashboardTab?.addEventListener('click',()=>openMechanicProfileView('dashboard'));
-mechanicMyProfileTab?.addEventListener('click',()=>openMechanicProfileView('profile'));
-
 async function openOwnRigTrackerProfile({openLoads=false}={}){
  const user=currentUser;
  const role=accountTypeFor(user);
@@ -324,7 +301,9 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  const status=document.getElementById('rigTrackerProfileStatus');
  const details=document.getElementById('rigTrackerProfileDetails');
  const driver=role==='company';
- showMechanicProfileView(role==='mechanic'?'dashboard':null);
+ document.getElementById('mechanicMyProfileTab').classList.toggle('hidden',role!=='mechanic');
+ document.getElementById('companyDriverProfileNav').classList.toggle('hidden',!driver);
+ document.getElementById('companyDriverSafetyNav').classList.toggle('hidden',!driver);
  document.getElementById('companyDriverExtras')?.classList.toggle('hidden',!driver);
  document.getElementById('ownDriverDocumentsButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
  document.getElementById('ownDriverSettlementsButton')?.classList.toggle('hidden',role!=='driver');
@@ -335,7 +314,7 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  document.getElementById('mechanicInvoicesButton')?.classList.toggle('hidden',role!=='mechanic');
  document.getElementById('mechanicAnnualDotButton')?.classList.toggle('hidden',role!=='mechanic');
  document.getElementById('profileDriverLoadsButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
- title.textContent=driver?'Company Driver Dashboard':role==='mechanic'?'Mechanic Dashboard':'RigTracker Profile';
+ title.textContent=role==='driver'?'RigTracker Profile':'My Profile';
  document.getElementById('rigTrackerProfileBack').classList.toggle('hidden',role!=='driver');
  form.reset();
  details.classList.add('hidden');
