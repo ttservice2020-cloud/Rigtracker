@@ -7,7 +7,7 @@ const mechanicWorkspace = (() => {
  const esc=value=>escapeHtml(value ?? '');
  const today=()=>todayForZone(preferredZone);
  const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
- const orderFields=[['company','Customer company'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
+ const orderFields=[['company','Customer company'],['unit_number','Unit number'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
  const maxPartPrice=999999900;
  const maxParts=50;
  let activeTab, generation=0, invoiceSearch='';
@@ -39,6 +39,15 @@ const mechanicWorkspace = (() => {
  function result(r){if(r.error)throw r.error;return r.data}
  function recordsQuery(kind){return supabaseClient.from(table).select('id,kind,serial,data,created_at').eq('kind',kind).order('serial',{ascending:false})}
  async function list(kind){return result(await recordsQuery(kind))}
+ const normalized=value=>String(value??'').trim().toUpperCase();
+ async function matchingWorkOrder(company,unit,isCurrent){
+  const pageSize=100;
+  for(let offset=0;isCurrent();offset+=pageSize){
+   const orders=result(await recordsQuery('order').eq('data->>unit_number',unit).range(offset,offset+pageSize-1));
+   const match=orders.find(order=>normalized(order.data.company)===company);
+   if(match||orders.length<pageSize)return match;
+  }
+ }
  async function listInvoices(){
   const user=currentUser, invoices=[], pageSize=250;
   while(currentUser===user){
@@ -202,13 +211,86 @@ const mechanicWorkspace = (() => {
   // Keep costs and markup outside the customer-facing parts array.
   return {parts, internalPartPricing:{basisPoints,markedCosts}};
  }
+ function watchWorkOrderHistory(f,parts,appendParts,refreshTotals){
+  const message=f.querySelector('[data-order-match]');
+  const version=generation,user=currentUser;
+  const edited=new Set(),editedRows=new WeakSet(),copied=new Map();
+  const laborFields=['mode','hours','rate'];
+  let lookup, timer, borrowedRows=[];
+  const laborEdited=()=>laborFields.some(name=>edited.has(name));
+
+  function clearCopy(){
+   if(!copied.size&&!borrowedRows.length)return;
+   const borrowed=new Set(borrowedRows);
+   for(const row of borrowedRows)if(!editedRows.has(row))row.remove();
+   const manualParts=[...parts.children].some(row=>!borrowed.has(row)||editedRows.has(row));
+   for(const [name,value] of copied){
+    if(edited.has(name)||(laborFields.includes(name)&&laborEdited())||(name==='part_markup'&&manualParts))continue;
+    f.elements[name].value=value;
+   }
+   borrowedRows=[];
+   copied.clear();
+   refreshTotals();
+  }
+
+  function copy(name,value){
+   const control=f.elements[name];
+   if(value==null||value===''||edited.has(name)||(control.value&&name!=='mode'))return;
+   copied.set(name,control.value);
+   control.value=value;
+  }
+
+  function scheduleMatch(event){
+   const control=event.target;
+   if(control.name!=='company'&&control.name!=='unit_number'){
+    edited.add(control.name);
+    const row=control.closest('.mechanic-part-row');
+    if(row)editedRows.add(row);
+    return;
+   }
+   const company=normalized(f.elements.company.value),unit=normalized(f.elements.unit_number.value);
+   if(lookup?.company===company&&lookup.unit===unit)return;
+   const request=lookup={company,unit};
+   clearTimeout(timer);
+   clearCopy();
+   message.textContent='';
+   if(!company||!unit)return;
+   timer=setTimeout(async()=>{
+    const isCurrent=()=>lookup===request&&currentUser===user&&version===generation&&f.isConnected&&page.classList.contains('active');
+    try{
+     const order=await matchingWorkOrder(company,unit,isCurrent);
+     if(!isCurrent())return;
+     if(!order){message.textContent='No past work order matches this customer and unit.';return}
+     const values=order.data,labor=values.labor||{},pricing=values.internalPartPricing;
+     for(const name of ['email','make','model','year','vin','plate','description'])copy(name,values[name]);
+     if(!laborEdited()){
+      copy('mode',labor.mode);
+      if(labor.mode==='By time')copy('hours',labor.hours);
+      if(labor.rate!=null)copy('rate',labor.rate/100);
+     }
+     if(!parts.children.length&&!edited.has('part_count')&&!edited.has('part_markup')){
+      if(Number.isSafeInteger(pricing?.basisPoints))copy('part_markup',pricing.basisPoints/100);
+      borrowedRows=appendParts(values);
+     }
+     refreshTotals();
+     message.textContent='Filled from '+caption(order)+'. Review before saving.';
+    }catch{
+     if(isCurrent())message.textContent='Could not check past work orders.';
+    }
+   },250);
+  }
+  f.addEventListener('input',scheduleMatch);
+  f.addEventListener('change',scheduleMatch);
+ }
  function orderEditor(kind, existing, template={}){
   const d=existing?.data||template, parts=el('div');let inspectFields;
+  const useHistory=kind==='order'&&!existing&&!template.company;
   const pricing=d.internalPartPricing;
   const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
   const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
    '<div class="form-grid fleet-account-fields">'+
    orderFields.map(([key,label,type])=>input(key,label,type,d[key]||'',key==='company',type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"':'maxlength="160"')).join('')+'</div>'+
+   (useHistory?'<p class="muted" data-order-match role="status"></p>':'')+
    notes('description','Work description',d.description)+
    '<section class="mechanic-parts"><div class="mechanic-parts-heading"><h3>Parts</h3>'+
    input('part_count','Number of rows','number',(d.parts||[]).length,false,'min="0" max="'+maxParts+'" step="1" inputmode="numeric" enterkeyhint="done"')+
@@ -219,6 +301,7 @@ const mechanicWorkspace = (() => {
    input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
    '</div><div data-inspection></div>', 'Save '+labels[kind].toLowerCase(), async f=>{
     const values=data(f);
+    values.unit_number=normalized(values.unit_number);
     const pricing=partPrices(parts,f.elements.part_markup);
     if(!f.reportValidity())return;
     values.parts=pricing.parts;
@@ -281,14 +364,18 @@ const mechanicWorkspace = (() => {
    newPart.querySelector('[name=name]').focus();
   });
   f.querySelector('[data-parts]').append(parts,add);
-  for(const [index,part] of (d.parts||[]).entries()){
-   const markedCost=pricing?.markedCosts?.[index];
-   addPart(parts,part,Number.isSafeInteger(markedCost)?markedCost:null,updateTotal,syncPartCount);
+  function appendParts(values){
+   return (values.parts||[]).map((part,index)=>{
+    const markedCost=values.internalPartPricing?.markedCosts?.[index];
+    return addPart(parts,part,Number.isSafeInteger(markedCost)?markedCost:null,updateTotal,syncPartCount);
+   });
   }
+  appendParts(d);
   f.addEventListener('input',event=>{if(event.target.name!=='apply_markup')updateTotal()});
   const updateLabor=()=>{const time=f.elements.mode.value==='By time';const hours=f.elements.hours;hours.disabled=!time;hours.required=time;hours.closest('label').hidden=!time;f.elements.rate.closest('label').firstChild.textContent=time?'Hourly rate (USD)':'Flat labor charge (USD)'};
   f.elements.mode.addEventListener('change',()=>{updateLabor();updateTotal()});
   updateLabor();syncPartCount();
+  if(useHistory)watchWorkOrderHistory(f,parts,appendParts,()=>{updateLabor();syncPartCount()});
   if(kind==='order'){
    const slot=f.querySelector('[data-inspection]');
    const begin=()=>{
