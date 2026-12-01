@@ -153,10 +153,27 @@ main:has(> #appScreen.site-split){max-width:none;padding-inline:clamp(8px,1vw,20
 [data-site-split-pane] #appTop{position:sticky;top:0;z-index:30;background:var(--black)}
 [data-site-split-pane] main{padding-inline:clamp(8px,2vw,20px)}
 @media(max-width:899px){
- #appScreen.site-split{grid-template-columns:minmax(0,1fr);grid-template-areas:"primary" "companion"}
- #siteSplitCompanion{position:relative;top:auto}
- #siteSplitDivider{display:none}
- #siteSplitFrame{height:75dvh;min-height:320px}
+ #appScreen.site-split{
+  grid-template-columns:minmax(0,var(--split-primary,56fr)) 10px minmax(0,var(--split-secondary,44fr));gap:4px
+ }
+ #siteSplitCompanion{top:calc(var(--split-top,0px) + 4px)}
+}
+@media(max-height:500px){
+ #siteSplitFrame{height:max(160px,calc(100dvh - var(--split-top,0px) - 20px))}
+}
+#splitSectionsToggle{display:none}
+@media(max-width:240px){
+ [data-site-split-pane] #splitSectionsToggle{display:block;min-height:38px;padding:4px 8px}
+ [data-site-split-pane] #appHeader{flex-wrap:wrap;gap:4px}
+ [data-site-split-pane] #appHeader .top-actions{display:none}
+ [data-site-split-pane] #appTop > :is(#fleetAdminTop,#employeeTop,#ownerOpTop){
+  position:absolute;inset-block-start:100%;inset-inline:0;max-height:calc(100dvh - 88px);
+  overflow:auto;background:var(--black);border-bottom:1px solid #344d6a
+ }
+ [data-site-split-pane] #appTop:not([data-split-sections-open]) > :is(#fleetAdminTop,#employeeTop,#ownerOpTop){display:none}
+ [data-site-split-pane] .fleet-admin-menu-items{position:static;width:auto;max-height:none;overflow:visible}
+ [data-site-split-pane] .fleet-admin-nav-row > *,[data-site-split-pane] #employeeNavRow [data-office-tool]{max-width:100%}
+ [data-site-split-pane] .fleet-admin-nav-row > button,[data-site-split-pane] .fleet-admin-menu > summary{white-space:normal;overflow-wrap:anywhere}
 }
 @media print{
  #appScreen.site-split{display:block}
@@ -547,6 +564,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <span>RigTracker Pro</span>
  </div>
  <span class="site-split-pane-title">Second pane</span>
+ <button class="outline no-print" id="splitSectionsToggle" type="button" aria-expanded="false" aria-controls="fleetAdminTop employeeTop ownerOpTop">Sections</button>
  <div class="top-actions"><span id="accountLabel">Owner Op</span><span class="hidden" id="officeEmployeeIdentity"></span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="outline hidden no-print" id="siteSplitButton" type="button" aria-pressed="false" aria-controls="siteSplitCompanion">Split View</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" id="accountSignOutButton" onclick="signOut({remindClock:true})">Sign Out</button></div>
 </header>
 <div class="hidden no-print" id="fleetAdminTop">
@@ -2670,7 +2688,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </dialog>
 
 <script src="./preview-lab-wall-v3.js"></script>
-<script src="./site-split-view.js?v=2"></script>
+<script src="./site-split-view.js?v=3"></script>
 <script src="./load-history-grid.js?v=1"></script>
 <script src="./dispatch-progress.js?v=load-period-filter-1"></script>
 <script src="./dispatch-rate-confirmation.js?v=load-processing-1"></script>

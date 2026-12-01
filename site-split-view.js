@@ -2,6 +2,7 @@ const siteSplitView = (() => {
   const host = document.getElementById('appScreen');
   const top = document.getElementById('appTop');
   const button = document.getElementById('siteSplitButton');
+  const sectionsToggle = document.getElementById('splitSectionsToggle');
   const divider = document.getElementById('siteSplitDivider');
   const companion = document.getElementById('siteSplitCompanion');
   const pane = window.frameElement;
@@ -17,6 +18,7 @@ const siteSplitView = (() => {
   }
 
   function sync(page = host.querySelector('.page.active')?.id) {
+    if (isPane) showSections(false);
     const enabled = available(page);
     if (!enabled) close();
     button.classList.toggle('hidden', !enabled);
@@ -92,8 +94,19 @@ const siteSplitView = (() => {
     frame.contentWindow.postMessage({ kind: 'rigtracker-split-message', event }, location.origin);
   }
 
+  function showSections(open) {
+    top.toggleAttribute('data-split-sections-open', open);
+    sectionsToggle.setAttribute('aria-expanded', String(open));
+  }
+
   if (isPane) {
     document.documentElement.dataset.siteSplitPane = '';
+    sectionsToggle.addEventListener('click', () => showSections(!top.hasAttribute('data-split-sections-open')));
+    top.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !top.hasAttribute('data-split-sections-open') || event.defaultPrevented) return;
+      showSections(false);
+      sectionsToggle.focus();
+    });
     window.stopSiteSplitPane = () => {
       fleetDispatchApp.reset();
       fleetLiveView.close();
