@@ -182,9 +182,8 @@ const mechanicInvoices = (() => {
       preview.prepend(branding);
       prepared.file = await reportPdf.makeFile(preview,prepared.subject);
       if (currentUser !== user || invoice !== prepared) return;
-      status.textContent = prepared.email ? '' : 'Enter a customer email to open an addressed email draft.';
-      saveButton.disabled = recordButton.disabled = false;
-      emailButton.disabled = !prepared.email;
+      status.textContent = '';
+      saveButton.disabled = recordButton.disabled = emailButton.disabled = false;
     } catch {
       if (currentUser === user && invoice === prepared) status.textContent = 'Could not prepare the invoice PDF. Please try again.';
     }
@@ -206,12 +205,7 @@ const mechanicInvoices = (() => {
     }
   });
   emailButton.addEventListener('click', () => {
-    if (!invoice?.file || !invoice.email) return;
-    reportPdf.download(invoice.file);
-    status.textContent = 'Attach the downloaded '+invoice.file.name+' to the email draft before sending.';
-    const draft = 'mailto:'+encodeURIComponent(invoice.email)+'?subject='+encodeURIComponent(invoice.subject)
-      +'&body='+encodeURIComponent(invoice.body);
-    window.location.href = draft;
+    if (invoice?.file) void mechanicEmail.open({ label:'Email invoice', ...invoice });
   });
 
   return { openFromWorkOrder, reset };

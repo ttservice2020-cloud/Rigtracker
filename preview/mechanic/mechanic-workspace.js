@@ -139,7 +139,6 @@ const mechanicWorkspace = (() => {
   return {view,update};
  }
  function downloadBlob(file){reportPdf.download(file)}
- function emailDraft(recipient,subject){window.location.href='mailto:'+encodeURIComponent(recipient)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Please attach the downloaded PDF before sending.')}
  async function brand(){return (await list('branding'))[0]?.data||{}}
  async function documentPanel(doc, received=false){
   const brandData=received?(doc.brand||{}):await brand();
@@ -148,11 +147,11 @@ const mechanicWorkspace = (() => {
   const pdf=()=>reportPdf.makeFile(view,caption(doc));
   actions.append(action('Download PDF',async()=>downloadBlob(await pdf())));
   if(received)return card;
-  if(doc.data.email)actions.append(action('Email PDF',async()=>{
-   const file=await pdf();downloadBlob(file);
-   status.textContent='Attach '+file.name+' to the addressed email draft.';
-   emailDraft(doc.data.email,caption(doc));
-  }));
+  const emailLabel='Email '+labels[doc.kind].toLowerCase();
+  actions.append(action(emailLabel,()=>mechanicEmail.open({
+   label:emailLabel,email:doc.data.email,subject:caption(doc),
+   body:'Please see the attached '+labels[doc.kind].toLowerCase()+'.',file:pdf,
+  })));
   const destinations=await delivery('destinations');
   if(destinations.length){
    const picker=el('select');picker.setAttribute('aria-label','Linked recipient');picker.innerHTML=options(destinations,'Select linked profile');
@@ -637,7 +636,7 @@ const mechanicWorkspace = (() => {
   if(v===generation&&status.textContent==='Loading…')status.textContent='';
  }
  function open(tab='Work Orders',selected){void run(()=>openTab(tab,selected))}
- function reset(){generation++;invoiceSearch='';body.replaceChildren();status.textContent=''}
+ function reset(){generation++;invoiceSearch='';mechanicEmail.close();body.replaceChildren();status.textContent=''}
  async function invoiceForWorkOrder(orderId){
   return result(await supabaseClient.from(table).select('id,kind,serial,data').eq('kind','invoice')
    .eq('data->>work_order_id',orderId).maybeSingle());

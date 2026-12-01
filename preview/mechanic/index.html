@@ -2681,6 +2681,21 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <button id="hazmatMatchClose" class="outline" type="button" autofocus>Close</button>
 </dialog>
 <div id="modal"><div class="modal-card"><h2 id="modalTitle"></h2><div id="modalBody"></div><button class="primary-btn" onclick="closeModal()">Close</button></div></div>
+<dialog class="office-profile-dialog" id="mechanicEmailDialog" aria-labelledby="mechanicEmailTitle" aria-describedby="mechanicEmailStatus">
+ <div class="office-profile-heading">
+  <h2 id="mechanicEmailTitle">Email document</h2>
+  <button class="outline" id="mechanicEmailClose" type="button">Close</button>
+ </div>
+ <form>
+  <label class="field">To<input type="email" name="recipient" maxlength="160" required></label>
+  <p id="mechanicEmailStatus" class="muted" role="status"></p>
+  <div class="dispatch-actions">
+   <button class="primary-btn" id="mechanicEmailShare" type="button" hidden>Share PDF</button>
+   <button class="outline" id="mechanicEmailDownload" type="button" disabled>Download PDF</button>
+   <button class="outline" id="mechanicEmailCompose" type="submit" disabled>Open email draft</button>
+  </div>
+ </form>
+</dialog>
 <dialog class="office-profile-dialog preview-lab" id="previewLabDialog" aria-labelledby="previewLabTitle">
  <header class="preview-lab-header">
   <h2 id="previewLabTitle" data-preview-title>Preview Lab</h2>
@@ -2735,8 +2750,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=mechanic-workspace-1"></script>
-<script src="./preview/mechanic/mechanic-workspace.js?v=unit-history-1"></script>
-<script src="./preview/mechanic/mechanic-invoices.js?v=part-rows-1"></script>
+<script src="./preview/mechanic/mechanic-email.js?v=1"></script>
+<script src="./preview/mechanic/mechanic-workspace.js?v=unit-history-email-1"></script>
+<script src="./preview/mechanic/mechanic-invoices.js?v=email-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=top-nav-1"></script>
