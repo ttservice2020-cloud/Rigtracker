@@ -468,7 +468,33 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .company-driver-record-nav{display:flex;flex-wrap:wrap;gap:8px}
 .company-driver-record-nav button[aria-pressed="true"]{background:#173a58;border-color:#358ce0;color:#edf6ff}
 .company-driver-record-nav button{min-height:42px}
-#mechanicWorkspaceBody .mechanic-markup-toggle{display:flex;align-items:center;gap:8px;font-size:inherit}
+#mechanicWorkspaceBody .mechanic-order-form .field{min-width:0}
+#mechanicWorkspaceBody .mechanic-order-form .field :is(input:not([type="checkbox"]),select){min-height:40px;padding:7px 9px}
+.mechanic-parts{container:mechanic-parts / inline-size;margin:12px 0 16px}
+.mechanic-parts-heading{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:6px}
+.mechanic-parts-heading h3{margin:0}
+.mechanic-parts-heading .field{display:flex;align-items:center;gap:8px;font-size:14px}
+.mechanic-parts-heading .field:has([name="part_markup"]){margin-inline-start:auto}
+#mechanicWorkspaceBody .mechanic-parts-heading input{width:4.5rem;text-align:center}
+.mechanic-document-parts{min-width:0;table-layout:fixed}
+.mechanic-document-parts :is(th,td){padding:clamp(4px,1.2vw,11px);white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.mechanic-document-parts th:nth-child(1){width:35%}
+.mechanic-document-parts th:nth-child(2){width:20%}
+.mechanic-document-parts th:nth-child(3){width:9%}
+.mechanic-document-parts th:nth-child(n+4){width:18%}
+.mechanic-document-parts :is(th,td):nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.mechanic-document-totals{min-width:0;table-layout:fixed;margin-top:16px}
+.mechanic-document-totals th{white-space:normal;overflow-wrap:anywhere}
+.mechanic-shop-service{max-width:14rem;margin-top:10px}
+.mechanic-invoice-delivery-fields{border:0;margin:0;padding:0;min-width:0}
+.mechanic-part-row{display:grid;align-items:end;gap:8px;grid-template-columns:minmax(7rem,1.5fr) minmax(5rem,1fr) minmax(3.25rem,.5fr) minmax(5.5rem,.8fr) auto minmax(4.5rem,.7fr) minmax(4.5rem,.7fr) auto;min-width:0;border:0;border-bottom:1px solid #2b4059;padding:8px 0;margin:0}
+.mechanic-part-row .field,.mechanic-markup-toggle,.mechanic-part-readout{font-size:14px}
+.mechanic-markup-toggle{display:flex;align-items:center;gap:5px;min-height:40px}
+.mechanic-part-readout{display:grid;grid-template-rows:auto minmax(40px,auto);align-items:center}
+.mechanic-part-readout output{font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mechanic-part-row>button{min-height:40px;padding:6px 8px;font-size:13px;justify-self:start}
+@container mechanic-parts (max-width:755px){.mechanic-part-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container mechanic-parts (max-width:420px){.mechanic-part-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mechanic-markup-toggle input[type="checkbox"]{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:var(--accent)}
 .saved-load-tab-picker{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}
 .saved-load-tab-picker select{min-width:0;max-width:100%;min-height:42px;padding:6px 8px;border:1px solid #344d6a;border-radius:8px;background:#0b1420;color:var(--white)}
@@ -2366,7 +2392,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <button type="button" class="outline" data-mechanic-tool="Records">Records</button>
    <button type="button" class="outline" data-mechanic-tool="Assets">Assets</button>
    <button type="button" class="outline" data-mechanic-tool="Ledger">Ledger</button>
-   <button type="button" class="outline" data-mechanic-tool="Document Header">Document Header</button>
   </div>
  </details>
  <details class="hidden" id="accountDeleteSettings">
@@ -2665,6 +2690,42 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <button id="hazmatMatchClose" class="outline" type="button" autofocus>Close</button>
 </dialog>
 <div id="modal"><div class="modal-card"><h2 id="modalTitle"></h2><div id="modalBody"></div><button class="primary-btn" onclick="closeModal()">Close</button></div></div>
+<dialog class="office-profile-dialog" id="mechanicInvoiceSubmission" aria-labelledby="mechanicInvoiceDeliveryTitle">
+ <div class="office-profile-heading">
+  <h2 id="mechanicInvoiceDeliveryTitle">Submit work order</h2>
+  <button class="outline" id="mechanicInvoiceDeliveryClose" type="button">Cancel</button>
+ </div>
+ <form>
+  <fieldset class="mechanic-invoice-delivery-fields">
+  <label class="field">Business name<input type="text" name="business" maxlength="150" required></label>
+  <label class="field">Send invoice by
+   <select name="method">
+    <option value="email">Email invoice</option>
+    <option value="fleet">Send invoice to fleet</option>
+   </select>
+  </label>
+  <label class="field">Customer email<input name="email" type="email" maxlength="160" required></label>
+  <label class="field hidden">Linked fleet<select name="fleet" required disabled></select></label>
+  </fieldset>
+  <p id="mechanicInvoiceDeliveryStatus" class="muted" role="status"></p>
+  <button class="primary-btn" id="mechanicInvoiceDeliveryConfirm" type="submit" disabled>Confirm email</button>
+ </form>
+</dialog>
+<dialog class="office-profile-dialog" id="mechanicEmailDialog" aria-labelledby="mechanicEmailTitle" aria-describedby="mechanicEmailStatus">
+ <div class="office-profile-heading">
+  <h2 id="mechanicEmailTitle">Email document</h2>
+  <button class="outline" id="mechanicEmailClose" type="button">Close</button>
+ </div>
+ <form>
+  <label class="field">To<input type="email" name="recipient" maxlength="160" required></label>
+  <p id="mechanicEmailStatus" class="muted" role="status"></p>
+  <div class="dispatch-actions">
+   <button class="primary-btn" id="mechanicEmailShare" type="button" hidden>Share PDF</button>
+   <button class="outline" id="mechanicEmailDownload" type="button" disabled>Download PDF</button>
+   <button class="outline" id="mechanicEmailCompose" type="submit" disabled>Open email draft</button>
+  </div>
+ </form>
+</dialog>
 <dialog class="office-profile-dialog preview-lab" id="previewLabDialog" aria-labelledby="previewLabTitle">
  <header class="preview-lab-header">
   <h2 id="previewLabTitle" data-preview-title>Preview Lab</h2>
@@ -2719,8 +2780,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=mechanic-workspace-1"></script>
-<script src="./mechanic-workspace.js?v=private-part-markup-1"></script>
-<script src="./mechanic-invoices.js?v=work-order-invoice-1"></script>
+<script src="./mechanic-email.js?v=1"></script>
+<script src="./mechanic-workspace.js?v=invoice-template-submit-1"></script>
+<script src="./mechanic-invoices.js?v=invoice-template-submit-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=top-nav-1"></script>
@@ -2849,7 +2911,7 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
  if(role==='mechanic'){
   document.getElementById('mechanicMyProfileTab').setAttribute('aria-current',page==='rigTrackerProfilePage'?'page':'false');
   const workspace=document.getElementById('mechanicWorkspacePage');
-  document.getElementById('mechanicInvoicesButton').setAttribute('aria-current',page===workspace.id&&workspace.dataset.section==='Invoices'?'page':'false');
+  document.getElementById('mechanicInvoicesButton').setAttribute('aria-current',page===workspace.id&&['Invoices','Invoice Template'].includes(workspace.dataset.section)?'page':'false');
  }
  employeeNavTop.classList.toggle('hidden',role!=='employee'&&!profileReady);
 }

@@ -7,8 +7,9 @@ const mechanicWorkspace = (() => {
  const esc=value=>escapeHtml(value ?? '');
  const today=()=>todayForZone(preferredZone);
  const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
- const orderFields=[['company','Customer company'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
+ const orderFields=[['company','Customer company'],['unit_number','Unit number'],['email','Customer email','email'],['make','Truck make'],['model','Truck model'],['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
  const maxPartPrice=999999900;
+ const maxParts=50;
  let activeTab, generation=0, invoiceSearch='';
  function el(tag,value){const e=document.createElement(tag);if(value!=null)e.textContent=value;return e}
  function action(label, fn){const b=el('button',label);b.type='button';b.className='outline';b.onclick=()=>void run(fn,b);return b}
@@ -24,7 +25,7 @@ const mechanicWorkspace = (() => {
  function form(html, submitLabel, handler){
   const f=el('form');f.className='panel';f.innerHTML=html;
   const b=el('button',submitLabel);b.type='submit';b.className='primary-btn';f.append(b);
-  f.onsubmit=e=>{e.preventDefault();void run(()=>handler(f),b)};
+  f.onsubmit=e=>{e.preventDefault();void run(()=>handler(f,e.submitter),e.submitter||b)};
   return f;
  }
  async function run(fn, control){
@@ -38,6 +39,15 @@ const mechanicWorkspace = (() => {
  function result(r){if(r.error)throw r.error;return r.data}
  function recordsQuery(kind){return supabaseClient.from(table).select('id,kind,serial,data,created_at').eq('kind',kind).order('serial',{ascending:false})}
  async function list(kind){return result(await recordsQuery(kind))}
+ const normalized=value=>String(value??'').trim().toUpperCase();
+ async function matchingWorkOrder(company,unit,isCurrent){
+  const pageSize=100;
+  for(let offset=0;isCurrent();offset+=pageSize){
+   const orders=result(await recordsQuery('order').eq('data->>unit_number',unit).range(offset,offset+pageSize-1));
+   const match=orders.find(order=>normalized(order.data.company)===company);
+   if(match||orders.length<pageSize)return match;
+  }
+ }
  async function listInvoices(){
   const user=currentUser, invoices=[], pageSize=250;
   while(currentUser===user){
@@ -54,12 +64,20 @@ const mechanicWorkspace = (() => {
  async function delivery(action, extra={}){return result(await supabaseClient.rpc('mechanic_work_order_delivery',{action,...extra}))}
  function number(doc){return doc.kind==='invoice'?doc.data.number:(doc.kind==='estimate'?'EST-':'WO-')+String(doc.serial).padStart(6,'0')}
  function caption(doc){return labels[doc.kind]+' '+number(doc)}
+ function documentTitle(doc,brand){
+  const custom=brand.template?.[doc.kind+'_title'];
+  return custom?custom+' '+number(doc):caption(doc);
+ }
+ function addTemplateFooter(view,brand){
+  if(brand.template?.footer)view.append(el('p',brand.template.footer));
+ }
  function options(rows, label){return '<option value="">'+esc(label)+'</option>'+rows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.label)+'</option>').join('')}
  function addTable(host, headings, rows){
   const table=el('table'), head=table.createTHead().insertRow();
   head.append(...headings.map(v=>el('th',v)));
   const b=table.createTBody();for(const values of rows)b.insertRow().append(...values.map(v=>el('td',v)));
   host.append(table);
+  return table;
  }
  function valueLine(host,label,value){if(value!==''&&value!=null)host.append(el('p',label+': '+value))}
  function invoiceTotal(invoice){
@@ -76,7 +94,7 @@ const mechanicWorkspace = (() => {
  }
  function documentView(doc,brand={}){
   const v=el('div'),d=doc.data;v.append(documentHeader(brand));
-  v.append(el('h3',caption(doc)));
+  const heading=el('h3',documentTitle(doc,brand));heading.className='no-print';v.append(heading);
   if(doc.kind==='invoice'){
    valueLine(v,'From',d.business);valueLine(v,'Bill to',d.customer);valueLine(v,'Date',d.issued);valueLine(v,'Due',d.due);
    valueLine(v,'Work order',d.work_order_number);
@@ -85,20 +103,33 @@ const mechanicWorkspace = (() => {
    addTable(v,['Description','Quantity','Unit price','Amount'],lines.map(l=>[l.description,l.quantity,cash(l.rate),cash(l.total)]));
    v.append(el('h3',(d.paid_on?'Total paid: ':'Total due: ')+cash(invoiceTotal(doc))));
    if(d.notes)v.append(el('p',d.notes));
+   addTemplateFooter(v,brand);
    return v;
   }
-  for(const [name,label] of orderFields)if(name!=='email')valueLine(v,label,d[name]);
-  valueLine(v,'Work description',d.description);
+  for(const [name,label] of orderFields){
+   if(name!=='email'&&(name==='company'||name==='unit_number'||brand.template?.show_truck!==false))valueLine(v,label,d[name]);
+  }
+  if(brand.template?.show_description!==false)valueLine(v,'Work description',d.description);
   const parts=d.parts||[], labor=d.labor||{};
-  addTable(v,['Part','Part number','Price'],parts.map(p=>[p.name,p.number,cash(p.price)]));
+  const partTable=addTable(v,['Part','Part number','Qty','Unit price','Amount'],parts.map(part=>{
+   const quantity=part.quantity??1;
+   return [part.name,part.number,quantity,cash(part.price),cash(lineTotal(quantity,part.price))];
+  }));
+  partTable.className='mechanic-document-parts';
+  const shopService=Number(d.shop_service)||0;
+  if(shopService>0)valueLine(v,'Shop service',cash(shopService));
   if(labor.mode==='By time')valueLine(v,'Labor',labor.hours+' hours at '+cash(labor.rate)+' per hour');
   else valueLine(v,'Labor',cash(labor.rate));
-  const totals=orderTotals(doc.kind);totals.update(parts,labor);v.append(totals.view);
   if(d.inspection?.inspector){
    v.append(el('h3','Annual DOT inspection'));
    for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(v,label,d.inspection[key]);
    addTable(v,['Component','Result'],(d.inspection.checks||[]).map(c=>[c.label,c.result]));
   }
+  const totals=orderAmounts(parts,labor,shopService);
+  const summary=addTable(v,['Parts '+cash(totals.parts),'Labor '+cash(totals.labor),'Gross '+cash(totals.gross)],[]);
+  summary.className='mechanic-document-totals';
+  summary.setAttribute('aria-label','Customer totals');
+  addTemplateFooter(v,brand);
   return v;
  }
  function lineTotal(quantity,rate){
@@ -106,6 +137,11 @@ const mechanicWorkspace = (() => {
   const cents=Number(rate)||0;
   const whole=Math.trunc(hundredths/100);
   return whole*cents+Math.round((hundredths-whole*100)*cents/100);
+ }
+ function orderAmounts(parts,labor,shopService){
+  const partsCost=parts.reduce((sum,part)=>sum+lineTotal(part.quantity??1,part.price),0);
+  const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
+  return {parts:partsCost,labor:laborCost,gross:partsCost+laborCost+shopService};
  }
  function orderTotals(kind){
   const view=el('dl');view.className='dispatch-detail-facts';
@@ -115,10 +151,9 @@ const mechanicWorkspace = (() => {
    return amount;
   });
   amounts[0].setAttribute('aria-live','polite');
-  function update(parts,labor){
-   const partsCost=parts.reduce((sum,part)=>sum+(Number(part.price)||0),0);
-   const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
-   [partsCost+laborCost,partsCost,laborCost].forEach((value,i)=>{
+  function update(parts,labor,shopService){
+   const totals=orderAmounts(parts,labor,shopService);
+   [totals.gross,totals.parts,totals.labor].forEach((value,i)=>{
     const formatted=cash(value);
     if(amounts[i].textContent!==formatted)amounts[i].textContent=formatted;
    });
@@ -126,20 +161,19 @@ const mechanicWorkspace = (() => {
   return {view,update};
  }
  function downloadBlob(file){reportPdf.download(file)}
- function emailDraft(recipient,subject){window.location.href='mailto:'+encodeURIComponent(recipient)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent('Please attach the downloaded PDF before sending.')}
  async function brand(){return (await list('branding'))[0]?.data||{}}
  async function documentPanel(doc, received=false){
   const brandData=received?(doc.brand||{}):await brand();
   const card=panel(), view=documentView(doc,brandData), actions=row();
   card.append(view,actions);
-  const pdf=()=>reportPdf.makeFile(view,caption(doc));
+  const title=documentTitle(doc,brandData),pdf=()=>reportPdf.makeFile(view,title);
   actions.append(action('Download PDF',async()=>downloadBlob(await pdf())));
   if(received)return card;
-  if(doc.data.email)actions.append(action('Email PDF',async()=>{
-   const file=await pdf();downloadBlob(file);
-   status.textContent='Attach '+file.name+' to the addressed email draft.';
-   emailDraft(doc.data.email,caption(doc));
-  }));
+  const emailLabel='Email '+labels[doc.kind].toLowerCase();
+  actions.append(action(emailLabel,()=>mechanicEmail.open({
+   label:emailLabel,email:doc.data.email,subject:title,
+   body:'Please see the attached '+labels[doc.kind].toLowerCase()+'.',file:pdf,
+  })));
   const destinations=await delivery('destinations');
   if(destinations.length){
    const picker=el('select');picker.setAttribute('aria-label','Linked recipient');picker.innerHTML=options(destinations,'Select linked profile');
@@ -151,20 +185,28 @@ const mechanicWorkspace = (() => {
   return card;
  }
  const cents=s=>Math.round(Number(s||0)*100);
- function addPart(host, part, markedCost, onChange){
-  const r=el('fieldset');r.className='form-grid fleet-account-fields';
+ function addPart(host, part, markedCost, onChange, onRemove){
+  const r=el('fieldset');r.className='mechanic-part-row';r.setAttribute('aria-label','Part');
   const cost=markedCost??part.price;
   r.innerHTML=input('name','Part name','text',part.name||'',true)+input('part','Part number','text',part.number||'')+
-   input('price','Your cost (USD)','number',cost==null?'':cost/100,true,'min="0" max="9999999" step=".01"');
-  const pricing=el('div'), choice=el('label'), toggle=el('input'), price=el('output');
-  pricing.className='field';choice.className='mechanic-markup-toggle';toggle.type='checkbox';
+   input('quantity','Qty','number',part.quantity??1,true,'min=".01" max="99999.99" step=".01" inputmode="decimal"')+
+   input('price','Unit cost (USD)','number',cost==null?'':cost/100,true,'min="0" max="9999999" step=".01" inputmode="decimal"');
+  r.querySelector('[name=quantity]').setAttribute('aria-label','Quantity');
+  const choice=el('label'), toggle=el('input');
+  choice.className='mechanic-markup-toggle';toggle.type='checkbox';
   toggle.name='apply_markup';toggle.checked=markedCost!=null;
   toggle.addEventListener('change',onChange);
   choice.append(toggle,'Apply markup');
-  price.dataset.partPrice='';price.setAttribute('aria-label','Final part price');
-  pricing.append(choice,el('strong','Price '),price);
-  r.append(pricing);
-  r.append(action('Remove part',()=>{r.remove();onChange()}));host.append(r);
+  function readout(label,attribute){
+   const cell=el('div'), value=el('output');
+   cell.className='mechanic-part-readout';
+   value.setAttribute(attribute,'');value.setAttribute('aria-label',label);
+   cell.append(el('span',label),value);return cell;
+  }
+  r.append(choice,readout('Unit price','data-part-price'),readout('Amount','data-part-amount'),
+   action('Remove part',()=>{r.remove();onRemove()}));
+  host.append(r);
+  return r;
  }
  function partPrices(host, markup){
   const basisPoints=Math.round(Number(markup.value)*100);
@@ -173,32 +215,121 @@ const mechanicWorkspace = (() => {
   const markedCosts=[];
   const parts=[...host.children].map(row=>{
    const costField=row.querySelector('[name=price]'), cost=cents(costField.value);
+   const quantityField=row.querySelector('[name=quantity]');
+   const quantity=quantityField.validity.valid?Number(quantityField.value):0;
    const marked=row.querySelector('[name=apply_markup]').checked;
    const finalPrice=marked&&validRate?cost+Math.round(cost*basisPoints/10000):cost;
    const validPrice=Number.isSafeInteger(finalPrice)&&finalPrice<=maxPartPrice;
    costField.setCustomValidity(validPrice?'':'The final part price must be $9,999,999 or less.');
    const preview=row.querySelector('[data-part-price]'), displayed=costField.value&&validPrice?cash(finalPrice):'—';
    if(preview.textContent!==displayed)preview.textContent=displayed;
+   const amount=row.querySelector('[data-part-amount]'), extended=displayed!=='—'&&quantity?cash(lineTotal(quantity,finalPrice)):'—';
+   if(amount.textContent!==extended)amount.textContent=extended;
    markedCosts.push(marked?cost:null);
-   return {name:row.querySelector('[name=name]').value.trim(),number:row.querySelector('[name=part]').value.trim(),price:validPrice?finalPrice:0};
+   return {name:row.querySelector('[name=name]').value.trim(),number:row.querySelector('[name=part]').value.trim(),
+    quantity,price:validPrice?finalPrice:0};
   });
   // Keep costs and markup outside the customer-facing parts array.
   return {parts, internalPartPricing:{basisPoints,markedCosts}};
  }
+ function watchWorkOrderHistory(f,parts,appendParts,refreshTotals){
+  const message=f.querySelector('[data-order-match]');
+  const version=generation,user=currentUser;
+  const edited=new Set(),editedRows=new WeakSet(),copied=new Map();
+  const laborFields=['mode','hours','rate'];
+  let lookup, timer, borrowedRows=[];
+  const laborEdited=()=>laborFields.some(name=>edited.has(name));
+
+  function clearCopy(){
+   if(!copied.size&&!borrowedRows.length)return;
+   const borrowed=new Set(borrowedRows);
+   for(const row of borrowedRows)if(!editedRows.has(row))row.remove();
+   const manualParts=[...parts.children].some(row=>!borrowed.has(row)||editedRows.has(row));
+   for(const [name,value] of copied){
+    if(edited.has(name)||(laborFields.includes(name)&&laborEdited())||(name==='part_markup'&&manualParts))continue;
+    f.elements[name].value=value;
+   }
+   borrowedRows=[];
+   copied.clear();
+   refreshTotals();
+  }
+
+  function copy(name,value){
+   const control=f.elements[name];
+   if(value==null||value===''||edited.has(name)||(control.value&&name!=='mode'))return;
+   copied.set(name,control.value);
+   control.value=value;
+  }
+
+  function scheduleMatch(event){
+   const control=event.target;
+   if(control.name!=='company'&&control.name!=='unit_number'){
+    edited.add(control.name);
+    const row=control.closest('.mechanic-part-row');
+    if(row)editedRows.add(row);
+    return;
+   }
+   const company=normalized(f.elements.company.value),unit=normalized(f.elements.unit_number.value);
+   if(lookup?.company===company&&lookup.unit===unit)return;
+   const request=lookup={company,unit};
+   clearTimeout(timer);
+   clearCopy();
+   message.textContent='';
+   if(!company||!unit)return;
+   timer=setTimeout(async()=>{
+    const isCurrent=()=>lookup===request&&currentUser===user&&version===generation&&f.isConnected&&page.classList.contains('active');
+    try{
+     const order=await matchingWorkOrder(company,unit,isCurrent);
+     if(!isCurrent())return;
+     if(!order){message.textContent='No past work order matches this customer and unit.';return}
+     const values=order.data,labor=values.labor||{},pricing=values.internalPartPricing;
+     for(const name of ['email','make','model','year','vin','plate','description'])copy(name,values[name]);
+     if(values.shop_service>0)copy('shop_service',values.shop_service/100);
+     if(!laborEdited()){
+      copy('mode',labor.mode);
+      if(labor.mode==='By time')copy('hours',labor.hours);
+      if(labor.rate!=null)copy('rate',labor.rate/100);
+     }
+     if(!parts.children.length&&!edited.has('part_count')&&!edited.has('part_markup')){
+      if(Number.isSafeInteger(pricing?.basisPoints))copy('part_markup',pricing.basisPoints/100);
+      borrowedRows=appendParts(values);
+     }
+     refreshTotals();
+     message.textContent='Filled from '+caption(order)+'. Review before saving.';
+    }catch{
+     if(isCurrent())message.textContent='Could not check past work orders.';
+    }
+   },250);
+  }
+  f.addEventListener('input',scheduleMatch);
+  f.addEventListener('change',scheduleMatch);
+ }
  function orderEditor(kind, existing, template={}){
-  const d=existing?.data||template, card=panel(), parts=el('div');let inspectFields;
+  const d=existing?.data||template, parts=el('div');let inspectFields;
+  let orderId=existing?.id;
+  const useHistory=kind==='order'&&!existing&&!template.company;
   const pricing=d.internalPartPricing;
   const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
   const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
-   input('part_markup','Parts markup (%) · Private','number',markup,false,'min="0" step=".01"')+
    '<div class="form-grid fleet-account-fields">'+
    orderFields.map(([key,label,type])=>input(key,label,type,d[key]||'',key==='company',type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"':'maxlength="160"')).join('')+'</div>'+
-   notes('description','Work description',d.description)+'<h3>Parts</h3><div data-parts></div><h3>Labor</h3><div class="form-grid fleet-account-fields">'+
+   (useHistory?'<p class="muted" data-order-match role="status"></p>':'')+
+   notes('description','Work description',d.description)+
+   '<section class="mechanic-parts"><div class="mechanic-parts-heading"><h3>Parts</h3>'+
+   input('part_count','Number of rows','number',(d.parts||[]).length,false,'min="0" max="'+maxParts+'" step="1" inputmode="numeric" enterkeyhint="done"')+
+   input('part_markup','Parts markup (%) · Private','number',markup,false,'min="0" step=".01"')+
+   '</div><div data-parts></div><div class="mechanic-shop-service">'+
+   input('shop_service','Shop service (USD)','number',d.shop_service>0?d.shop_service/100:'',false,'min="0" max="9999999" step=".01" inputmode="decimal"')+
+   '</div></section><h3>Labor</h3><div class="form-grid fleet-account-fields">'+
    select('mode','Labor type',['By job','By time'],d.labor?.mode||'By job')+
    input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
    input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
-   '</div><div data-inspection></div>', 'Save '+labels[kind].toLowerCase(), async f=>{
+   '</div><div data-inspection></div>', 'Save '+labels[kind].toLowerCase(), async (f,submitter)=>{
     const values=data(f);
+    values.unit_number=normalized(values.unit_number);
+    const shopService=cents(values.shop_service);
+    if(shopService>0)values.shop_service=shopService;
+    else delete values.shop_service;
     const pricing=partPrices(parts,f.elements.part_markup);
     if(!f.reportValidity())return;
     values.parts=pricing.parts;
@@ -206,31 +337,83 @@ const mechanicWorkspace = (() => {
      values.internalPartPricing=pricing.internalPartPricing;
     }
     values.labor={mode:values.mode,hours:values.mode==='By time'?Number(values.hours):0,rate:cents(values.rate)};
-    for(const k of ['name','part','price','mode','hours','rate','part_markup','apply_markup'])delete values[k];
+    for(const k of ['name','part','quantity','price','mode','hours','rate','part_markup','part_count','apply_markup'])delete values[k];
     if(inspectFields){
      const components=[...inspectFields.querySelectorAll('select')];
      values.inspection=Object.fromEntries([...inspectFields.querySelectorAll('input:not([type=checkbox]),textarea')].map(e=>[e.name,e.value.trim()]));
      if(!inspectFields.querySelector('[name=qualified]').checked)throw Error('Confirm that the inspector is qualified.');
      values.inspection.checks=components.map(e=>({label:e.dataset.component,result:e.value}));
     }
-    const doc=await save(kind,values,existing?.id);await openTab(activeTab,doc);status.textContent=caption(doc)+' saved.';
+    async function persist(){
+     const doc=await save(kind,values,orderId);orderId=doc.id;return doc;
+    }
+    if(submitter?.value==='submit-order')return mechanicInvoices.submitWorkOrder(values,persist,orderId);
+    const doc=await persist();await openTab(activeTab,doc);status.textContent=caption(doc)+' saved.';
    });
   const totals=orderTotals(kind);
-  f.querySelector('button[type=submit]').before(totals.view);
+  const saveButton=f.querySelector('button[type=submit]'), actions=row();
+  saveButton.before(totals.view,actions);actions.append(saveButton);
+  if(kind==='order'){
+   const submit=el('button','Submit work order');submit.type='submit';submit.value='submit-order';submit.className='primary-btn';
+   saveButton.className='outline';actions.append(submit);
+  }
   const updateTotal=()=>{
    const pricedParts=partPrices(parts,f.elements.part_markup).parts;
    const labor={mode:f.elements.mode.value,hours:f.elements.hours.value,rate:cents(f.elements.rate.value)};
-   totals.update(pricedParts,labor);
+   const service=f.elements.shop_service;
+   totals.update(pricedParts,labor,service.validity.valid?cents(service.value):0);
   };
-  f.querySelector('[data-parts]').append(parts,action('Add part',()=>{if(parts.children.length<50)addPart(parts,{},null,updateTotal)}));
-  for(const [index,part] of (d.parts||[]).entries()){
-   const markedCost=pricing?.markedCosts?.[index];
-   addPart(parts,part,Number.isSafeInteger(markedCost)?markedCost:null,updateTotal);
+  const count=f.elements.part_count, add=el('button','Add part');
+  add.type='button';add.className='outline';
+  function syncPartCount(){
+   count.value=parts.children.length;
+   add.disabled=parts.children.length>=maxParts;
+   updateTotal();
   }
+  const addEmptyPart=()=>addPart(parts,{},null,updateTotal,syncPartCount);
+  function setPartCount(removalAllowed){
+   if(count.value===''||!count.validity.valid)return;
+   const target=Number(count.value);
+   if(target<parts.children.length&&!removalAllowed)return;
+   const removed=[...parts.children].slice(target);
+   const hasDetails=removed.some(row=>['name','part','price'].some(name=>row.querySelector('[name='+name+']').value.trim())||
+    row.querySelector('[name=apply_markup]').checked||row.querySelector('[name=quantity]').value!=='1');
+   if(!hasDetails||window.confirm('Remove the filled part rows at the end?')){
+    for(const row of removed)row.remove();
+    while(parts.children.length<target)addEmptyPart();
+   }
+   syncPartCount();
+  }
+  count.addEventListener('input',()=>setPartCount(false));
+  const commitPartCount=()=>{
+   if(count.value==='')syncPartCount();
+   else setPartCount(true);
+  };
+  count.addEventListener('change',commitPartCount);
+  count.addEventListener('keydown',event=>{
+   if(event.key!=='Enter')return;
+   event.preventDefault();
+   commitPartCount();
+  });
+  add.addEventListener('click',()=>{
+   if(parts.children.length>=maxParts)return;
+   const newPart=addEmptyPart();
+   syncPartCount();
+   newPart.querySelector('[name=name]').focus();
+  });
+  f.querySelector('[data-parts]').append(parts,add);
+  function appendParts(values){
+   return (values.parts||[]).map((part,index)=>{
+    const markedCost=values.internalPartPricing?.markedCosts?.[index];
+    return addPart(parts,part,Number.isSafeInteger(markedCost)?markedCost:null,updateTotal,syncPartCount);
+   });
+  }
+  appendParts(d);
   f.addEventListener('input',event=>{if(event.target.name!=='apply_markup')updateTotal()});
   const updateLabor=()=>{const time=f.elements.mode.value==='By time';const hours=f.elements.hours;hours.disabled=!time;hours.required=time;hours.closest('label').hidden=!time;f.elements.rate.closest('label').firstChild.textContent=time?'Hourly rate (USD)':'Flat labor charge (USD)'};
   f.elements.mode.addEventListener('change',()=>{updateLabor();updateTotal()});
-  updateLabor();updateTotal();
+  updateLabor();syncPartCount();
+  if(useHistory)watchWorkOrderHistory(f,parts,appendParts,()=>{updateLabor();syncPartCount()});
   if(kind==='order'){
    const slot=f.querySelector('[data-inspection]');
    const begin=()=>{
@@ -255,7 +438,7 @@ const mechanicWorkspace = (() => {
    };
    if(d.inspection)begin();else slot.append(action('Add annual DOT inspection',begin));
   }
-  card.append(f);return card;
+  f.classList.add('mechanic-order-form');return f;
  }
  async function documents(kind, selected){
   const user=currentUser,v=generation, docs=await list(kind);
@@ -272,6 +455,7 @@ const mechanicWorkspace = (() => {
    card.append(action('Generate Invoice',()=>mechanicInvoices.openFromWorkOrder(doc,number(doc),
     ()=>run(()=>openTab('Work Orders',doc)),()=>page.classList.contains('active')&&card.isConnected)));
    card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
+   card.append(action('Submit work order',()=>mechanicInvoices.submitWorkOrder(doc.data,async()=>doc,doc.id)));
   }
   body.append(card);
  }
@@ -354,7 +538,8 @@ const mechanicWorkspace = (() => {
    }
   }
   search.addEventListener('input',()=>{invoiceSearch=search.value;paint()});
-  body.append(summary,searchField);
+  const tools=row();tools.append(action('Edit invoice template',()=>openTab('Invoice Template')));
+  body.append(tools,summary,searchField);
   if(selected){
    const latest=saved.find(invoice=>invoice.id===selected.id);
    if(latest){
@@ -458,13 +643,65 @@ const mechanicWorkspace = (() => {
  }
  async function branding(){
   const v=generation, doc=(await list('branding'))[0], d=doc?.data||{};if(v!==generation)return;
-  body.append(form('<h2>Document header</h2>'+input('name','Business name','text',d.name||'',false,'maxlength="150"')+
-   notes('contact','Contact details and phone',d.contact)+'<label class="field">Company logo<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
-   '<label><input name="remove_logo" type="checkbox"> Remove existing logo</label>', 'Save header',async f=>{
-    const file=f.elements.logo.files[0];const logo=file?await logoData(file):f.elements.remove_logo.checked?'':d.logo||'';
-    await save('branding',{name:f.elements.name.value.trim(),contact:f.elements.contact.value.trim(),logo},doc?.id);
-    await openTab('Document Header');status.textContent='Document header saved.';
-   }));
+  const template=d.template||{},kinds=['Invoice','Work Order','Estimate'];
+  let logo=d.logo||'',logoRequest=0;
+  function settings(f){
+   const fields=f.elements;
+   return {name:fields.name.value.trim(),contact:fields.contact.value.trim(),logo:fields.remove_logo.checked?'':logo,template:{
+    invoice_title:fields.invoice_title.value.trim(),order_title:fields.order_title.value.trim(),estimate_title:fields.estimate_title.value.trim(),
+    footer:fields.footer.value.trim(),show_truck:fields.show_truck.checked,show_description:fields.show_description.checked,
+   }};
+  }
+  const f=form('<h2>Header and layout</h2>'+input('name','Business name','text',d.name||'',false,'maxlength="150"')+
+   notes('contact','Contact details and phone',d.contact)+
+   '<label class="field">Header logo<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
+   '<label><input name="remove_logo" type="checkbox"> Remove logo</label>'+
+   '<p class="muted" data-logo-status role="status"></p><div class="form-grid fleet-account-fields">'+
+   input('invoice_title','Invoice title','text',template.invoice_title||'',false,'maxlength="60" placeholder="Invoice"')+
+   input('order_title','Work order title','text',template.order_title||'',false,'maxlength="60" placeholder="Work Order"')+
+   input('estimate_title','Estimate title','text',template.estimate_title||'',false,'maxlength="60" placeholder="Estimate"')+'</div>'+
+   notes('footer','Footer note',template.footer)+
+   '<label class="field"><span><input name="show_truck" type="checkbox" '+(template.show_truck===false?'':'checked')+'> Show truck details on work orders and estimates</span></label>'+
+   '<label class="field"><span><input name="show_description" type="checkbox" '+(template.show_description===false?'':'checked')+'> Show work description on work orders and estimates</span></label>'+
+   select('preview_type','Preview document',kinds,'Invoice'),'Save template',async f=>{
+    await save('branding',settings(f),doc?.id);
+    await openTab('Invoice Template');status.textContent='Invoice template saved.';
+   });
+  const toolbar=row();toolbar.append(action('Back to Invoices',()=>openTab('Invoices')));
+  const preview=panel(), sample=el('div'), logoStatus=f.querySelector('[data-logo-status]');
+  function sampleDocument(){
+   const kind={Invoice:'invoice','Work Order':'order',Estimate:'estimate'}[f.elements.preview_type.value];
+   const business=f.elements.name.value.trim()||'Sample Repair Shop';
+   const invoice={number:'INV-000001',business,customer:'Sample Customer',issued:today(),work_order_number:'WO-000001',
+    lines:[{description:'Air filter',quantity:1,rate:3200,total:3200},{description:'Labor',quantity:1,rate:8500,total:8500}]};
+   const order={company:'Sample Customer',unit_number:'101',make:'International',model:'LT',year:'2022',mileage:'125000',
+    description:'Replace the air filter.',parts:[{name:'Air filter',number:'AF-101',quantity:1,price:3200}],labor:{mode:'By job',rate:8500}};
+   return {kind,serial:1,data:kind==='invoice'?invoice:order};
+  }
+  function renderPreview(){sample.replaceChildren(documentView(sampleDocument(),settings(f)))}
+  const download=action('Download preview PDF',async()=>{
+   const doc=sampleDocument(), brand=settings(f);
+   downloadBlob(await reportPdf.makeFile(documentView(doc,brand),documentTitle(doc,brand)));
+  });
+  const saveTemplate=f.querySelector('[type=submit]');
+  f.addEventListener('input',renderPreview);
+  f.elements.logo.addEventListener('change',async()=>{
+   const file=f.elements.logo.files[0],request=++logoRequest;
+   saveTemplate.disabled=download.disabled=Boolean(file);
+   logoStatus.textContent=file?'Reading logo…':'';
+   if(!file)return;
+   try{
+    const prepared=await logoData(file);
+    if(request!==logoRequest||v!==generation)return;
+    logo=prepared;f.elements.remove_logo.checked=false;logoStatus.textContent='';renderPreview();
+   }catch(error){
+    if(request===logoRequest&&v===generation){f.elements.logo.value='';logoStatus.textContent=error.message||'Could not read the logo.'}
+   }finally{
+    if(request===logoRequest&&v===generation)saveTemplate.disabled=download.disabled=false;
+   }
+  });
+  preview.append(el('h2','Sample document'),sample,download);
+  body.append(toolbar,f,preview);renderPreview();
  }
  async function inbox(){
   const v=generation, docs=await delivery('received');if(v!==generation)return;
@@ -478,21 +715,21 @@ const mechanicWorkspace = (() => {
    return button;
   }));
  }
- const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Invoices:invoices,Records:records,Assets:assets,Ledger:ledger,'Document Header':branding,'Shared Documents':inbox};
+ const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Invoices:invoices,Records:records,Assets:assets,Ledger:ledger,'Invoice Template':branding,'Shared Documents':inbox};
  async function openTab(tab, selected){
   if(!currentUser)return;
   const role=accountTypeFor(currentUser);
   if(tab!=='Shared Documents'&&role!=='mechanic')return;
   const v=++generation;activeTab=tab;page.dataset.section=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
   const nav=by('mechanicWorkspaceNav');
-  if(role==='mechanic'&&tab!=='Invoices')renderNavigation(nav,tab);
+  if(role==='mechanic'&&tab!=='Invoices'&&tab!=='Invoice Template')renderNavigation(nav,tab);
   else nav.replaceChildren();
   body.replaceChildren();status.textContent='Loading…';
   await renderers[tab](selected);
   if(v===generation&&status.textContent==='Loading…')status.textContent='';
  }
  function open(tab='Work Orders',selected){void run(()=>openTab(tab,selected))}
- function reset(){generation++;invoiceSearch='';body.replaceChildren();status.textContent=''}
+ function reset(){generation++;invoiceSearch='';mechanicEmail.close();body.replaceChildren();status.textContent=''}
  async function invoiceForWorkOrder(orderId){
   return result(await supabaseClient.from(table).select('id,kind,serial,data').eq('kind','invoice')
    .eq('data->>work_order_id',orderId).maybeSingle());
@@ -523,5 +760,7 @@ const mechanicWorkspace = (() => {
   else if(role==='driver')showPage('dashboardPage');
   else void openOwnRigTrackerProfile();
  };
- return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentHeader,renderNavigation,lineTotal};
+ async function invoiceFleets(){return (await delivery('destinations')).filter(item=>item.id.startsWith('fleet:'))}
+ function sendInvoiceToFleet(invoiceId,destination){return delivery('send',{document_id:invoiceId,destination})}
+ return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentView,documentTitle,invoiceFleets,sendInvoiceToFleet,renderNavigation,lineTotal};
 })();
