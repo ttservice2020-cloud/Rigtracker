@@ -2745,9 +2745,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <label class="field">To<input type="email" name="recipient" maxlength="160" required></label>
   <p id="mechanicEmailStatus" class="muted" role="status"></p>
   <div class="dispatch-actions">
-   <button class="primary-btn" id="mechanicEmailShare" type="button" hidden>Share PDF</button>
+   <button class="primary-btn" id="mechanicEmailShare" type="button" hidden>Share attached PDF</button>
+   <button class="outline" id="mechanicEmailCopy" type="button" hidden>Copy email address</button>
    <button class="outline" id="mechanicEmailDownload" type="button" disabled>Download PDF</button>
-   <button class="outline" id="mechanicEmailCompose" type="submit" disabled>Open email draft</button>
+   <button class="outline" id="mechanicEmailCompose" type="submit" disabled hidden>Open draft for manual attachment</button>
   </div>
  </form>
 </dialog>
@@ -2772,7 +2773,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <p role="status" data-preview-status></p>
 </dialog>
 
-<script src="./preview-lab-wall-v3.js?v=download-header-1"></script>
+<script src="./preview-lab-wall-v3.js?v=invoice-share-1"></script>
 <script src="./site-split-view.js?v=3"></script>
 <script src="./load-history-grid.js?v=1"></script>
 <script src="./dispatch-progress.js?v=load-period-filter-1"></script>
@@ -2804,7 +2805,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-deductions.js?v=2"></script>
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=live-invoice-visibility-1"></script>
-<script src="./mechanic-email.js?v=1"></script>
+<script src="./mechanic-email.js?v=attachment-1"></script>
 <script src="./mechanic-workspace.js?v=live-invoice-visibility-1"></script>
 <script src="./mechanic-invoices.js?v=live-invoice-visibility-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>

@@ -48,6 +48,7 @@ const previewLab = (() => {
     if (profile.driverApp) url.searchParams.set('app', 'driver');
     const frame = document.createElement('iframe');
     frame.title = profile.label + ' Preview';
+    if (mechanic) frame.allow = 'web-share';
     frame.addEventListener('load', () => {
       if (!signal.aborted) frame.contentWindow.postMessage({
         kind: 'rigtracker-preview-session', id, tokenHash: result.tokenHash
