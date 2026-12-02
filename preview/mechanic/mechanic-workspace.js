@@ -7,9 +7,11 @@ const mechanicWorkspace = (() => {
  const esc=value=>escapeHtml(value ?? '');
  const today=()=>todayForZone(preferredZone);
  const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
- const orderFields=[['company','Customer company'],['unit_number','Unit number'],['email','Customer email','email'],
-  ['customer_phone','Customer phone','tel'],['phone_extension','Ext.'],['make','Truck make'],['model','Truck model'],
+ const orderCustomerFields=[['company','Customer company'],['unit_number','Unit number'],['email','Customer email','email']];
+ const orderPhoneFields=[['customer_phone','Customer phone','tel'],['phone_extension','Ext.']];
+ const orderTruckFields=[['make','Truck make'],['model','Truck model'],
   ['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
+ const orderFields=[...orderCustomerFields,...orderPhoneFields,...orderTruckFields];
  const maxPartPrice=999999900;
  const maxParts=50;
  let activeTab, generation=0, invoiceSearch='';
@@ -409,14 +411,16 @@ const mechanicWorkspace = (() => {
   const useHistory=kind==='order'&&!existing&&!template.company;
   const pricing=d.internalPartPricing;
   const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
+  const orderInput=([key,label,type])=>{
+   const attributes=type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"'
+    :key==='phone_extension'?'maxlength="12" inputmode="numeric" autocomplete="tel-extension"'
+    :key==='customer_phone'?'maxlength="40" autocomplete="tel"':'maxlength="160"';
+   return input(key,label,type,d[key]||'',key==='company',attributes);
+  };
   const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
-   '<div class="form-grid fleet-account-fields">'+
-   orderFields.map(([key,label,type])=>{
-    const attributes=type==='number'?'min="0" max="'+(key==='year'?9999:99999999)+'"'
-     :key==='phone_extension'?'maxlength="12" inputmode="numeric" autocomplete="tel-extension"'
-     :key==='customer_phone'?'maxlength="40" autocomplete="tel"':'maxlength="160"';
-    return input(key,label,type,d[key]||'',key==='company',attributes);
-   }).join('')+
+   '<div class="form-grid fleet-account-fields">'+orderCustomerFields.map(orderInput).join('')+
+   '<div class="mechanic-order-phone">'+orderPhoneFields.map(orderInput).join('')+'</div>'+
+   orderTruckFields.map(orderInput).join('')+
    (kind==='order'?input('tech_name','Tech name','text',d.tech_name||'',false,'maxlength="160"')+
     input('service_date','Service date','date',d.service_date||(!existing?today():'')):'')+'</div>'+
    (useHistory?'<p class="muted" data-order-match role="status"></p>':'')+
