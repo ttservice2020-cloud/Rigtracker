@@ -12,15 +12,8 @@ const mechanicInvoices = (() => {
   const addButton = byId('mechanicInvoiceAdd');
   const backButton = byId('mechanicInvoiceBack');
   const total = byId('mechanicInvoiceTotal');
-  const submissionDialog = byId('mechanicInvoiceSubmission');
-  const deliveryForm = submissionDialog.querySelector('form');
-  const deliveryFields = deliveryForm.querySelector('fieldset');
-  const deliveryStatus = byId('mechanicInvoiceDeliveryStatus');
-  const deliveryTitle = byId('mechanicInvoiceDeliveryTitle');
-  const deliverButton = byId('mechanicInvoiceDeliveryConfirm');
-  const closeDelivery = byId('mechanicInvoiceDeliveryClose');
   const money = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD' });
-  let invoice, sourceOrder, submission;
+  let invoice, sourceOrder;
 
   function invoiceVisibility(form) {
     const group=form.querySelector('[data-invoice-visibility]');
@@ -38,12 +31,10 @@ const mechanicInvoices = (() => {
       setHiddenFields:(hidden)=>{
         for(const input of inputs)input.checked=!Array.isArray(hidden)||!hidden.includes(input.value);
       },
-      group,
     };
   }
 
   const reviewVisibility=invoiceVisibility(form);
-  const deliveryVisibility=invoiceVisibility(deliveryForm);
 
   function updateLines() {
     const rows = [...items.children];
@@ -95,8 +86,6 @@ const mechanicInvoices = (() => {
   }
 
   function reset() {
-    submission = null;
-    if (submissionDialog.open) submissionDialog.close();
     sourceOrder = null;
     form.reset();
     items.replaceChildren();
@@ -120,169 +109,16 @@ const mechanicInvoices = (() => {
     return lines;
   }
 
-  function fromWorkOrder(order, number, business, email = order.data.email) {
+  function fromWorkOrder(order, number, business) {
     const data = {
-      business, customer:order.data.company, email:email || '',
+      business, customer:order.data.company, email:order.data.email || '',
       issued:todayForZone('America/New_York'), notes:order.data.description, work_order_id:order.id, work_order_number:number,
       work_details:mechanicWorkspace.invoiceWorkDetails(order.data),
       tax_rules:order.data.tax_exempt ? [] : order.data.tax_rules || [],
     };
-    data.lines = workOrderLines(order.data).map(line => ({...line,total:mechanicWorkspace.lineTotal(line.quantity,line.rate)}));
-    data.lines.push(...mechanicWorkspace.taxLines(data.lines,data.tax_rules));
+    data.lines = workOrderLines(order.data);
     return data;
   }
-
-  function sameSubmission(request) {
-    return submission === request && submissionDialog.open && currentUser === request.user;
-  }
-
-  function syncDeliveryMethod() {
-    const {method, fleet, email} = deliveryForm.elements;
-    const linked = method.value === 'fleet';
-    const kind = submission?.kind || 'invoice';
-    fleet.disabled = !linked;
-    email.disabled = linked;
-    fleet.closest('label').classList.toggle('hidden', !linked);
-    email.closest('label').classList.toggle('hidden', linked);
-    deliverButton.textContent = linked ? 'Send ' + kind + ' to fleet' : 'Confirm email';
-  }
-
-  function submitWorkOrder(order,persist,orderId) {
-    return openDelivery('invoice',order,persist,orderId);
-  }
-
-  function sendEstimate(order,persist) {
-    return openDelivery('estimate',order,persist);
-  }
-
-  async function openDelivery(kind, order, persist, orderId) {
-    const user = currentUser;
-    if (!user || accountTypeFor(user) !== 'mechanic' || submissionDialog.open) return;
-    const request = submission = { user, persist, kind };
-    const isEstimate = kind === 'estimate';
-    deliveryForm.reset();
-    deliveryFields.disabled = false;
-    const {method, fleet, email, business} = deliveryForm.elements;
-    deliveryTitle.textContent = isEstimate ? 'Send as estimate' : 'Finish as invoice';
-    deliveryVisibility.group.classList.toggle('hidden',isEstimate);
-    deliveryVisibility.group.disabled=true;
-    deliveryVisibility.setHiddenFields();
-    method.querySelector('[value=email]').textContent = 'Email ' + kind;
-    method.querySelector('[value=fleet]').textContent = 'Send ' + kind + ' to fleet';
-    email.value = order.email || '';
-    business.disabled = isEstimate;
-    business.closest('label').classList.toggle('hidden',isEstimate);
-    business.readOnly = false;
-    fleet.replaceChildren(new Option('Select a linked fleet',''));
-    method.querySelector('[value=fleet]').disabled = true;
-    deliverButton.disabled = true;
-    closeDelivery.disabled = false;
-    deliveryStatus.textContent = 'Loading delivery options…';
-    syncDeliveryMethod();
-    submissionDialog.showModal();
-    try {
-      const [branding, fleets, saved] = await Promise.all([
-        mechanicWorkspace.brand(), mechanicWorkspace.deliveryFleets(),
-        orderId ? mechanicWorkspace.invoiceForWorkOrder(orderId) : null,
-      ]);
-      if (!sameSubmission(request)) return;
-      request.branding = branding;
-      request.invoice = saved;
-      deliveryVisibility.setHiddenFields(saved ? saved.data.hidden_invoice_fields : branding.template?.hidden_invoice_fields);
-      deliveryVisibility.group.disabled=isEstimate||Boolean(saved);
-      business.value = saved?.data.business || branding.name || '';
-      business.readOnly = Boolean(saved);
-      method.querySelector('[value=fleet]').disabled = !fleets.length;
-      fleet.append(...fleets.map(link => new Option(link.label,link.id)));
-      deliverButton.disabled = false;
-      deliveryStatus.textContent = saved ? 'This work order already has an invoice. Confirm to send the saved invoice.'
-        : fleets.length ? '' : 'Link a fleet in My Profile to send documents directly to it.';
-    } catch {
-      if (sameSubmission(request)) deliveryStatus.textContent = 'Could not load delivery options. Close this window and try again.';
-    }
-  }
-
-  deliveryForm.elements.method.addEventListener('change', syncDeliveryMethod);
-  closeDelivery.addEventListener('click', () => submissionDialog.close());
-  submissionDialog.addEventListener('cancel', event => { if (submission?.busy) event.preventDefault(); });
-  submissionDialog.addEventListener('close', () => { if (!submissionDialog.open) submission = null; });
-  deliveryForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const request = submission;
-    if (!request || !sameSubmission(request) || deliverButton.disabled || request.busy) return;
-    const fields = Object.fromEntries(new FormData(deliveryForm));
-    const hiddenFields=deliveryVisibility.hiddenFields();
-    const isEstimate = request.kind === 'estimate', business = fields.business?.trim();
-    if (!isEstimate && !business) { deliveryStatus.textContent = 'Enter your business name.'; return; }
-    request.busy = true;
-    deliveryFields.disabled = closeDelivery.disabled = deliverButton.disabled = true;
-    deliveryStatus.textContent = isEstimate ? 'Saving draft…' : 'Saving invoice…';
-    try {
-      const order = request.order ??= await request.persist();
-      if (!sameSubmission(request)) return;
-      if (isEstimate) {
-        if (fields.method === 'fleet') {
-          deliveryStatus.textContent = 'Sending estimate to fleet…';
-          const sent = await mechanicWorkspace.sendToFleet(order.id,fields.fleet,true);
-          if (!sent?.sent) throw new Error('The fleet did not receive the estimate.');
-        }
-        if (!sameSubmission(request)) return;
-        submissionDialog.close();
-        mechanicWorkspace.open('Work Orders',order);
-        if (fields.method === 'email') {
-          const estimate = mechanicWorkspace.estimateFromWorkOrder(order), branding = request.branding;
-          const subject = mechanicWorkspace.documentTitle(estimate,branding);
-          void mechanicEmail.open({ label:'Email estimate',email:fields.email,subject,body:'Please see the attached estimate.',
-            file:()=>reportPdf.makeFile(mechanicWorkspace.documentView(estimate,branding),subject) });
-        } else showToast('Estimate sent. The work order is saved as a draft.');
-        return;
-      }
-      const number = mechanicWorkspace.number(order);
-      if (!request.invoice) {
-        request.invoice = await mechanicWorkspace.invoiceForWorkOrder(order.id);
-        if (!sameSubmission(request)) return;
-        if (!request.invoice) {
-          try {
-            const data=fromWorkOrder(order,number,business,fields.email);
-            data.hidden_invoice_fields=hiddenFields;
-            request.invoice=await mechanicWorkspace.saveInvoice(data);
-          }
-          catch(error) {
-            request.invoice = await mechanicWorkspace.invoiceForWorkOrder(order.id);
-            if (!request.invoice) throw error;
-          }
-        }
-      }
-      if (!sameSubmission(request)) return;
-      deliveryVisibility.setHiddenFields(request.invoice.data.hidden_invoice_fields);
-      deliveryVisibility.group.disabled=true;
-
-      if (fields.method === 'fleet') {
-        deliveryStatus.textContent = 'Sending invoice to fleet…';
-        const sent = await mechanicWorkspace.sendToFleet(request.invoice.id,fields.fleet);
-        if (!sent?.sent) throw new Error('The fleet did not receive the invoice.');
-      }
-      if (!sameSubmission(request)) return;
-      const record = request.invoice, branding = request.branding;
-      submissionDialog.close();
-      mechanicWorkspace.open('Invoices',record);
-      if (fields.method === 'email') {
-        const subject = mechanicWorkspace.documentTitle(record,branding);
-        const document = { ...record, data:{ ...record.data,
-          work_details:record.data.work_details ?? mechanicWorkspace.invoiceWorkDetails(order.data) } };
-        void mechanicEmail.open({ label:'Email invoice',email:fields.email,subject,body:'Please see the attached invoice.',
-          file:()=>reportPdf.makeFile(mechanicWorkspace.documentView(document,branding),subject) });
-      } else showToast('Invoice sent to the fleet and saved in Invoices.');
-    } catch (error) {
-      if (sameSubmission(request)) deliveryStatus.textContent = request.invoice
-        ? 'Invoice saved. Try sending it again. ' + (error.message || '') : error.message || 'Could not save the invoice.';
-    } finally {
-      if (sameSubmission(request)) {
-        request.busy = false;
-        deliveryFields.disabled = closeDelivery.disabled = deliverButton.disabled = false;
-      }
-    }
-  });
 
   async function openFromWorkOrder(order, number, onBack, stillCurrent) {
     const user = currentUser;
@@ -400,5 +236,5 @@ const mechanicInvoices = (() => {
     if (invoice?.file) void mechanicEmail.open({ label:'Email invoice', ...invoice });
   });
 
-  return { openFromWorkOrder, submitWorkOrder, sendEstimate, reset, invoiceVisibility };
+  return { openFromWorkOrder, reset, invoiceVisibility };
 })();

@@ -502,7 +502,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .mechanic-invoice-sheet th{background:#edf1f6}
 .mechanic-invoice-sheet>p{margin:5px 0;white-space:pre-wrap}
 .mechanic-shop-service{max-width:14rem;margin-top:10px}
-.mechanic-invoice-delivery-fields{border:0;margin:0;padding:0;min-width:0}
 .mechanic-invoice-visibility{min-width:0;margin:12px 0;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 14px;border:1px solid #344d6a;border-radius:8px}
 .mechanic-invoice-visibility legend{font-weight:700;padding:0 4px}
 .mechanic-invoice-visibility label{display:inline-flex;align-items:center;gap:7px;min-height:32px;font-size:14px}
@@ -1653,7 +1652,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  </section>
  <section id="mechanicWorkspacePage" class="page fleet-account-page" aria-labelledby="mechanicWorkspaceTitle">
   <div class="page-head"><div><button class="back" type="button" id="mechanicWorkspaceBack">← Back</button><h1 id="mechanicWorkspaceTitle">Work Orders</h1></div></div>
-  <nav id="mechanicWorkspaceNav" class="company-driver-record-nav" aria-label="Mechanic workspace"></nav>
   <p id="mechanicWorkspaceStatus" role="status"></p>
   <div id="mechanicWorkspaceBody"></div>
  </section>
@@ -1661,9 +1659,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <div class="page-head"><div><button class="back" type="button" id="mechanicInvoiceBack">← Back to Dashboard</button><h1 id="mechanicInvoiceTitle">New Invoice</h1></div></div>
   <form id="mechanicInvoiceForm" class="panel">
    <div class="form-grid fleet-account-fields">
-    <div class="field"><label for="mechanicInvoiceBusiness">Business or mechanic name</label><input id="mechanicInvoiceBusiness" name="business" maxlength="100" required></div>
+    <div class="field"><label for="mechanicInvoiceBusiness">Business or mechanic name</label><input id="mechanicInvoiceBusiness" name="business" maxlength="150" required></div>
     <div class="field"><label for="mechanicInvoiceNumber">Invoice number</label><input id="mechanicInvoiceNumber" name="number" maxlength="32" placeholder="Assigned when saved"></div>
-    <div class="field"><label for="mechanicInvoiceCustomer">Customer name</label><input id="mechanicInvoiceCustomer" name="customer" maxlength="100" required></div>
+    <div class="field"><label for="mechanicInvoiceCustomer">Customer name</label><input id="mechanicInvoiceCustomer" name="customer" maxlength="160" required></div>
     <div class="field"><label for="mechanicInvoiceEmail">Customer email</label><input id="mechanicInvoiceEmail" name="email" type="email" maxlength="254"></div>
     <div class="field"><label for="mechanicInvoiceDate">Invoice date</label><input id="mechanicInvoiceDate" name="issued" type="date" required></div>
     <div class="field"><label for="mechanicInvoiceDue">Due date</label><input id="mechanicInvoiceDue" name="due" type="date"></div>
@@ -1671,7 +1669,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <h2>Line items</h2>
    <div id="mechanicInvoiceItems"></div>
    <div class="employee-setup-actions"><button class="outline" id="mechanicInvoiceAdd" type="button">Add line item</button></div>
-   <div class="field"><label for="mechanicInvoiceNotes">Notes or payment instructions</label><textarea id="mechanicInvoiceNotes" name="notes" maxlength="1000"></textarea></div>
+   <div class="field"><label for="mechanicInvoiceNotes">Notes or payment instructions</label><textarea id="mechanicInvoiceNotes" name="notes" maxlength="4000"></textarea></div>
    <fieldset class="mechanic-invoice-visibility" data-invoice-visibility><legend>Show on invoice</legend></fieldset>
    <p><strong>Total due</strong> <output id="mechanicInvoiceTotal">$0.00</output></p>
    <div class="employee-setup-actions"><button class="primary-btn" type="submit">Prepare invoice</button></div>
@@ -1696,9 +1694,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   </section>
  </section>
  <section id="mechanicAnnualDotPage" class="page fleet-account-page" aria-labelledby="mechanicAnnualDotTitle">
-  <div class="page-head"><div><button class="back" type="button" onclick="showPage('rigTrackerProfilePage')">← Back to Profile</button>
+  <div class="page-head"><div><button class="back" type="button" onclick="mechanicWorkspace.open('Invoices')">← Back to Invoices</button>
    <h1 id="mechanicAnnualDotTitle">Annual DOT Inspections</h1></div></div>
-  <nav id="mechanicAnnualDotNav" class="company-driver-record-nav" aria-label="Mechanic workspace"></nav>
   <section class="panel">
    <div class="field"><label for="mechanicAnnualDotUnit">Equipment unit</label><select id="mechanicAnnualDotUnit" disabled></select></div>
    <p id="mechanicAnnualDotStatus" class="muted" role="status"></p>
@@ -1732,7 +1729,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
      <button class="outline hidden" id="mechanicLedgerButton" type="button" onclick="mechanicWorkspace.open('Ledger')">Ledger</button>
      <button class="outline hidden" id="mechanicRecordsButton" type="button" onclick="mechanicWorkspace.open('Records')">Records</button>
      <button class="outline hidden" id="mechanicPartsButton" type="button" onclick="mechanicWorkspace.open('Parts')">Parts</button>
-     <button class="outline hidden" id="mechanicAnnualDotButton" type="button" onclick="annualDotInspections.openMechanic()">Annual DOT Inspections</button>
      <button class="outline" type="button" data-install-app>Install App</button>
     </div>
     <section class="panel hidden" id="driverPushSettings">
@@ -2732,28 +2728,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <button id="hazmatMatchClose" class="outline" type="button" autofocus>Close</button>
 </dialog>
 <div id="modal"><div class="modal-card"><h2 id="modalTitle"></h2><div id="modalBody"></div><button class="primary-btn" onclick="closeModal()">Close</button></div></div>
-<dialog class="office-profile-dialog" id="mechanicInvoiceSubmission" aria-labelledby="mechanicInvoiceDeliveryTitle">
- <div class="office-profile-heading">
-  <h2 id="mechanicInvoiceDeliveryTitle">Finish as invoice</h2>
-  <button class="outline" id="mechanicInvoiceDeliveryClose" type="button">Cancel</button>
- </div>
- <form>
-  <fieldset class="mechanic-invoice-delivery-fields">
-  <label class="field">Business name<input type="text" name="business" maxlength="150" required></label>
-  <label class="field">Send invoice by
-   <select name="method">
-    <option value="email">Email invoice</option>
-    <option value="fleet">Send invoice to fleet</option>
-   </select>
-  </label>
-  <label class="field">Customer email<input name="email" type="email" maxlength="160" required></label>
-  <label class="field hidden">Linked fleet<select name="fleet" required disabled></select></label>
-  <fieldset class="mechanic-invoice-visibility" data-invoice-visibility><legend>Show on invoice</legend></fieldset>
-  </fieldset>
-  <p id="mechanicInvoiceDeliveryStatus" class="muted" role="status"></p>
-  <button class="primary-btn" id="mechanicInvoiceDeliveryConfirm" type="submit" disabled>Confirm email</button>
- </form>
-</dialog>
 <dialog class="office-profile-dialog" id="mechanicEmailDialog" aria-labelledby="mechanicEmailTitle" aria-describedby="mechanicEmailStatus">
  <div class="office-profile-heading">
   <h2 id="mechanicEmailTitle">Email document</h2>
@@ -2800,14 +2774,14 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch-preview-lab-v2.js?v=site-split-2"></script>
-<script src="./linked-profiles.js?v=top-nav-1"></script>
+<script src="./linked-profiles.js?v=work-order-flow-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
  <div id="annualDotDialogContent"></div>
 </dialog>
 <div id="annualDotPrint"></div>
 <script src="./annual-dot-checklist.js?v=1"></script>
-<script src="./annual-dot-inspections.js?v=mechanic-nav-1"></script>
+<script src="./annual-dot-inspections.js?v=work-order-flow-1"></script>
 <script src="./fleet-truck-work-orders.js?v=1"></script>
 <script src="./fleet-processing-sections.js?v=1"></script>
 <script src="./fleet-equipment.js?v=annual-dot-work-orders-1"></script>
@@ -2824,8 +2798,8 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=live-invoice-visibility-1"></script>
 <script src="./mechanic-email.js?v=attachment-1"></script>
-<script src="./mechanic-workspace.js?v=live-invoice-visibility-1"></script>
-<script src="./mechanic-invoices.js?v=live-invoice-visibility-1"></script>
+<script src="./mechanic-workspace.js?v=work-order-flow-1"></script>
+<script src="./mechanic-invoices.js?v=work-order-flow-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
 <script src="./company-messages.js?v=top-nav-1"></script>
@@ -2927,7 +2901,7 @@ employeeNavRow.append(officeNavTools);
 document.getElementById('fleetEmployeePage').append(document.getElementById('officeNoTools'));
 const employeeProfileNavItems={
  company:['companyDriverProfileNav','profileDriverLoadsButton','ownDriverDocumentsButton','companyDriverPayButton','ownDriverTaxButton','companyDriverClockButton','companyDriverMessagesButton','companyDriverSafetyNav'],
- mechanic:['mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoicesButton','mechanicLedgerButton','mechanicRecordsButton','mechanicPartsButton','mechanicAnnualDotButton']
+ mechanic:['mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoicesButton','mechanicLedgerButton','mechanicRecordsButton','mechanicPartsButton']
 };
 const employeeProfileNavHomes=new Map(Object.values(employeeProfileNavItems).flat().map(id=>{
  const button=document.getElementById(id);

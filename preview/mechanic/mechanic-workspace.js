@@ -6,7 +6,7 @@ const mechanicWorkspace = (() => {
  const cash=n=>usd.format((Number(n)||0)/100);
  const esc=value=>escapeHtml(value ?? '');
  const today=()=>todayForZone(preferredZone);
- const labels={order:'Work Order',estimate:'Estimate',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
+ const labels={order:'Work Order',estimate:'Work Order',invoice:'Invoice',record:'Record',asset:'Asset',ledger:'Ledger Entry',branding:'Document Header'};
  const orderCustomerFields=[['company','Customer company'],['unit_number','Unit number'],['email','Customer email','email']];
  const orderPhoneFields=[['customer_phone','Customer phone','tel'],['phone_extension','Ext.']];
  const orderTruckFields=[['make','Truck make'],['model','Truck model'],
@@ -16,7 +16,7 @@ const mechanicWorkspace = (() => {
  const maxTaxRules=12;
  const maxPartPrice=999999900;
  const maxParts=50;
- let activeTab, generation=0, invoiceSearch='';
+ let generation=0, invoiceSearch='';
  function el(tag,value){const e=document.createElement(tag);if(value!=null)e.textContent=value;return e}
  function action(label, fn){const b=el('button',label);b.type='button';b.className='outline';b.onclick=()=>void run(fn,b);return b}
  function panel(){const p=el('section');p.className='panel';return p}
@@ -75,13 +75,10 @@ const mechanicWorkspace = (() => {
   if(doc.kind==='estimate'&&doc.data.work_order_number)return doc.data.work_order_number;
   return (doc.kind==='estimate'?'EST-':'WO-')+String(doc.serial).padStart(6,'0');
  }
- function estimateFromWorkOrder(order){
-  const {inspection,...data}=order.data;
-  return {kind:'estimate',data:{...data,work_order_number:number(order)}};
- }
  function caption(doc){return [labels[doc.kind],number(doc)].filter(Boolean).join(' ')}
  function documentTitle(doc,brand){
-  const custom=brand.template?.[doc.kind+'_title'];
+  const type=doc.kind==='estimate'?'order':doc.kind;
+  const custom=brand.template?.[type+'_title'];
   return custom?[custom,number(doc)].filter(Boolean).join(' '):caption(doc);
  }
  function addTemplateFooter(view,brand){
@@ -202,6 +199,12 @@ const mechanicWorkspace = (() => {
   if(notice)sheet.append(el('p',notice));
   return sheet;
  }
+ function addInspection(view, inspection){
+  if(!inspection?.inspector)return;
+  view.append(el('h3','Annual DOT inspection'));
+  for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(view,label,inspection[key]);
+  addTable(view,['Component','Result'],(inspection.checks||[]).map(c=>[c.label,c.result]));
+ }
  function documentView(doc,brand={}){
   if(doc.kind==='invoice')return invoiceDocument(doc,brand);
   const v=el('div'),d=doc.data;v.append(documentHeader(brand));
@@ -223,11 +226,7 @@ const mechanicWorkspace = (() => {
   if(shopService>0)valueLine(v,'Shop service',cash(shopService));
   if(labor.mode==='By time')valueLine(v,'Labor',labor.hours+' hours at '+cash(labor.rate)+' per hour');
   else valueLine(v,'Labor',cash(labor.rate));
-  if(d.inspection?.inspector){
-   v.append(el('h3','Annual DOT inspection'));
-   for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(v,label,d.inspection[key]);
-   addTable(v,['Component','Result'],(d.inspection.checks||[]).map(c=>[c.label,c.result]));
-  }
+  addInspection(v,d.inspection);
   const totals=orderAmounts(parts,labor,shopService,d.tax_exempt?[]:d.tax_rules);
   if(totals.taxes.length)valueLine(v,'Subtotal',cash(totals.subtotal));
   for(const tax of totals.taxes)valueLine(v,tax.description,cash(tax.total));
@@ -264,9 +263,9 @@ const mechanicWorkspace = (() => {
   const taxes=taxLines([{kind:'part',total:partsCost},{kind:'labor',total:laborCost},{kind:'service',total:shopService}],rules);
   return {parts:partsCost,labor:laborCost,subtotal,taxes,gross:subtotal+taxes.reduce((sum,line)=>sum+line.total,0)};
  }
- function orderTotals(kind){
+ function orderTotals(){
   const view=el('dl');view.className='dispatch-detail-facts';
-  const amounts=[labels[kind]+' Total','Parts Total','Labor Total'].map(label=>{
+  const amounts=['Work Order Total','Parts Total','Labor Total'].map(label=>{
    const cell=el('div'), amount=el('dd');
    cell.append(el('dt',label),amount);view.append(cell);
    return amount;
@@ -294,9 +293,10 @@ const mechanicWorkspace = (() => {
  async function brand(){return (await list('branding'))[0]?.data||{}}
  async function documentPanel(doc, received=false){
   const brandData=received?(doc.brand||{}):await brand();
-  if(!received&&doc.kind==='invoice'&&!doc.data.work_details&&doc.data.work_order_id){
-   const order=result(await recordsQuery('order').eq('id',doc.data.work_order_id).maybeSingle());
-   if(order)doc={...doc,data:{...doc.data,work_details:invoiceWorkDetails(order.data)}};
+  let order;
+  if(!received&&doc.kind==='invoice'&&doc.data.work_order_id){
+   order=result(await recordsQuery('order').eq('id',doc.data.work_order_id).maybeSingle());
+   if(order&&!doc.data.work_details)doc={...doc,data:{...doc.data,work_details:invoiceWorkDetails(order.data)}};
   }
   const card=panel(), view=documentView(doc,brandData), actions=row();
   card.append(view,actions);
@@ -315,6 +315,12 @@ const mechanicWorkspace = (() => {
     if(!picker.value)throw Error('Choose a linked profile.');
     await delivery('send',{document_id:doc.id,destination:picker.value});status.textContent='Shared '+caption(doc)+'.';
    }));
+  }
+  if(order?.data.inspection?.inspector){
+   const inspection=el('details');
+   inspection.append(el('summary','View completed work order inspection'));
+   addInspection(inspection,order.data.inspection);
+   card.append(inspection);
   }
   return card;
  }
@@ -454,11 +460,11 @@ const mechanicWorkspace = (() => {
   f.addEventListener('input',scheduleMatch);
   f.addEventListener('change',scheduleMatch);
  }
- function orderEditor(kind, existing, template={}){
+ function orderEditor(existing, template={}){
   const d=existing?.data||template, parts=el('div');let inspectFields;
   const taxRules=d.tax_rules||[];
-  let orderId=existing?.id;
-  const useHistory=kind==='order'&&!existing&&!template.company;
+  let orderId=existing?.id, saving=false;
+  const useHistory=!existing&&!template.company;
   const pricing=d.internalPartPricing;
   const markup=Number.isSafeInteger(pricing?.basisPoints)?pricing.basisPoints/100:'';
   const orderInput=([key,label,type])=>{
@@ -467,12 +473,12 @@ const mechanicWorkspace = (() => {
     :key==='customer_phone'?'maxlength="40" autocomplete="tel"':'maxlength="160"';
    return input(key,label,type,d[key]||'',key==='company',attributes);
   };
-  const f=form('<h2>'+esc(existing?caption(existing):'New '+labels[kind])+'</h2>'+
+  const f=form('<h2>'+esc(existing?caption(existing):'New Work Order')+'</h2>'+
    '<div class="form-grid fleet-account-fields">'+orderCustomerFields.map(orderInput).join('')+
    '<div class="mechanic-order-phone">'+orderPhoneFields.map(orderInput).join('')+'</div>'+
    orderTruckFields.map(orderInput).join('')+
-   (kind==='order'?input('tech_name','Tech name','text',d.tech_name||'',false,'maxlength="160"')+
-    input('service_date','Service date','date',d.service_date||(!existing?today():'')):'')+'</div>'+
+   input('tech_name','Tech name','text',d.tech_name||'',false,'maxlength="160"')+
+   input('service_date','Service date','date',d.service_date||(!existing?today():''))+'</div>'+
    (useHistory?'<p class="muted" data-order-match role="status"></p>':'')+
    notes('description','Work description',d.description)+
    '<section class="mechanic-parts"><div class="mechanic-parts-heading"><h3>Parts</h3>'+
@@ -485,7 +491,8 @@ const mechanicWorkspace = (() => {
    input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
    input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
    '</div><div data-inspection></div>'+
-   (taxRules.length?'<label class="field"><span><input type="checkbox" name="tax_exempt" '+(d.tax_exempt?'checked':'')+'> Tax-exempt job</span></label>':''), kind==='order'?'Save draft':'Save estimate', async (f,submitter)=>{
+   (taxRules.length?'<label class="field"><span><input type="checkbox" name="tax_exempt" '+(d.tax_exempt?'checked':'')+'> Tax-exempt job</span></label>':''), 'Save work order', async (f,submitter)=>{
+    if(saving)return;
     const values=data(f);
     values.unit_number=normalized(values.unit_number);
     delete values.tax_exempt;
@@ -510,21 +517,26 @@ const mechanicWorkspace = (() => {
      if(!inspectFields.querySelector('[name=qualified]').checked)throw Error('Confirm that the inspector is qualified.');
      values.inspection.checks=components.map(e=>({label:e.dataset.component,result:e.value}));
     }
-    async function persist(){
-     const doc=await save(kind,values,orderId);orderId=doc.id;return doc;
-    }
-    if(submitter?.value==='submit-order')return mechanicInvoices.submitWorkOrder(values,persist,orderId);
-    if(submitter?.value==='send-estimate')return mechanicInvoices.sendEstimate(values,persist);
-    const doc=await persist();await openTab(activeTab,doc);status.textContent=caption(doc)+' saved.';
+    const version=generation, user=currentUser;
+    saving=true;
+    try{
+     const doc=await save('order',values,orderId);
+     orderId=doc.id;
+     if(version!==generation||user!==currentUser||!f.isConnected||!page.classList.contains('active'))return;
+     if(submitter?.value==='generate-invoice')await generateInvoice(doc,f);
+     else{
+      await openTab('Work Orders',doc);
+      if(user===currentUser&&page.dataset.section==='Work Orders')status.textContent=caption(doc)+' saved.';
+     }
+    }finally{saving=false}
    });
-  const totals=orderTotals(kind);
+  const totals=orderTotals();
   const saveButton=f.querySelector('button[type=submit]'), actions=row();
-  saveButton.before(totals.view,actions);actions.append(saveButton);
-  if(kind==='order'){
-   const estimate=el('button','Send as estimate');estimate.type='submit';estimate.value='send-estimate';estimate.className='outline';
-   const submit=el('button','Finish as invoice');submit.type='submit';submit.value='submit-order';submit.className='primary-btn';
-   saveButton.className='outline';actions.append(estimate,submit);
-  }
+  saveButton.before(totals.view,actions);
+  saveButton.className='outline';
+  const submit=el('button','Generate Invoice');
+  submit.type='submit';submit.value='generate-invoice';submit.className='primary-btn';
+  actions.append(saveButton,submit);
   const updateTotal=()=>{
    const pricedParts=partPrices(parts,f.elements.part_markup).parts;
    const labor={mode:f.elements.mode.value,hours:f.elements.hours.value,rate:cents(f.elements.rate.value)};
@@ -586,55 +598,68 @@ const mechanicWorkspace = (() => {
   f.elements.mode.addEventListener('change',()=>{updateLabor();updateTotal()});
   updateLabor();syncPartCount();
   if(useHistory)watchWorkOrderHistory(f,parts,appendParts,()=>{updateLabor();syncPartCount()});
-  if(kind==='order'){
-   const slot=f.querySelector('[data-inspection]');
-   const begin=()=>{
-    const old=d.inspection||{};
-    inspectFields=el('fieldset');
-    const title=el('legend','Annual DOT inspection');inspectFields.append(title);
-    const fields=el('div');fields.innerHTML=input('date','Inspection date','date',old.date||today(),true)+input('inspector','Qualified inspector', 'text',old.inspector||'',true)+
-     input('location','Inspection location','text',old.location||'',true)+notes('defects','Defects or repairs',old.defects)+input('signature','Inspector signature','text',old.signature||'',true)+
-     '<label><input type="checkbox" name="qualified" required '+(old.signature?'checked':'')+'> I meet the inspector qualifications.</label>';
-    inspectFields.append(fields);
-    for(const [group,items] of annualDotChecklist){
-     const section=el('fieldset');section.append(el('legend',group));
-     for(const label of items){
-      const control=el('label',label), picker=el('select');picker.dataset.component=group+': '+label;picker.required=true;
-      picker.append(...['','Pass','Needs repair','N/A'].map(v=>new Option(v||'Select result',v)));
-      picker.value=(old.checks||[]).find(c=>c.label===picker.dataset.component)?.result||'';
-      control.append(picker);section.append(control);
-     }
-     inspectFields.append(section);
+  const slot=f.querySelector('[data-inspection]');
+  const begin=()=>{
+   const old=d.inspection||{};
+   inspectFields=el('fieldset');
+   const title=el('legend','Annual DOT inspection');inspectFields.append(title);
+   const fields=el('div');fields.innerHTML=input('date','Inspection date','date',old.date||today(),true)+input('inspector','Qualified inspector', 'text',old.inspector||'',true)+
+    input('location','Inspection location','text',old.location||'',true)+notes('defects','Defects or repairs',old.defects)+input('signature','Inspector signature','text',old.signature||'',true)+
+    '<label><input type="checkbox" name="qualified" required '+(old.signature?'checked':'')+'> I meet the inspector qualifications.</label>';
+   inspectFields.append(fields);
+   for(const [group,items] of annualDotChecklist){
+    const section=el('fieldset');section.append(el('legend',group));
+    for(const label of items){
+     const control=el('label',label), picker=el('select');picker.dataset.component=group+': '+label;picker.required=true;
+     picker.append(...['','Pass','Needs repair','N/A'].map(v=>new Option(v||'Select result',v)));
+     picker.value=(old.checks||[]).find(c=>c.label===picker.dataset.component)?.result||'';
+     control.append(picker);section.append(control);
     }
-    slot.replaceChildren(inspectFields);
-   };
-   if(d.inspection)begin();else slot.append(action('Add annual DOT inspection',begin));
-  }
+    inspectFields.append(section);
+   }
+   slot.replaceChildren(inspectFields);
+  };
+  if(d.inspection)begin();else slot.append(action('Add annual DOT inspection',begin));
   f.classList.add('mechanic-order-form');return f;
  }
- async function documents(kind, selected){
+ function generateInvoice(doc, source){
+  const version=generation;
+  return mechanicInvoices.openFromWorkOrder(doc,number(doc),
+   ()=>run(()=>openTab('Work Orders',doc)),
+   ()=>version===generation&&page.classList.contains('active')&&source.isConnected);
+ }
+ async function workOrders(selected){
   const user=currentUser,v=generation;
-  const docs=kind==='order'?result(await recordsQuery(kind).is('completed_at',null)):await list(kind);
+  const [docs,earlier]=await Promise.all([
+   recordsQuery('order').is('completed_at',null).then(result),
+   list('estimate'),
+  ]);
   if(v!==generation||user!==currentUser)return;
-  const controls=row();controls.append(action('New '+labels[kind].toLowerCase(),()=>openTab(activeTab,{new:true})));
-  for(const doc of docs)controls.append(action(number(doc),()=>openTab(activeTab,doc)));
+  const controls=row();controls.append(action('New work order',()=>openTab('Work Orders',{new:true})));
+  for(const doc of docs)controls.append(action(number(doc),()=>openTab('Work Orders',doc)));
   body.append(controls);
-  if(selected?.new||!docs.length){
+  if(earlier.length){
+   const archive=el('details'), links=row();
+   archive.className='panel';
+   archive.open=selected?.kind==='estimate';
+   archive.append(el('summary','Earlier work records'),links);
+   for(const doc of earlier)links.append(action(number(doc),()=>openTab('Work Orders',doc)));
+   body.append(archive);
+  }
+  if(selected?.new||!selected&&!docs.length){
    const template=selected?.template;
    const taxRules=template?.tax_rules??(await brand()).tax_rules??[];
-   if(v===generation&&user===currentUser)body.append(orderEditor(kind,null,{...template,tax_rules:taxRules}));
+   if(v===generation&&user===currentUser)body.append(orderEditor(null,{...template,tax_rules:taxRules}));
    return;
   }
   const doc=selected||docs[0], card=await documentPanel(doc);
   if(v!==generation||user!==currentUser)return;
-  card.append(action('Edit '+labels[kind].toLowerCase(),()=>{const e=orderEditor(kind,doc);card.replaceWith(e)}));
-  if(kind==='estimate')card.append(action('Create work order from estimate',()=>openTab('Work Orders',{new:true,template:doc.data})));
-  if(kind==='order'){
-   card.append(action('Generate Invoice',()=>mechanicInvoices.openFromWorkOrder(doc,number(doc),
-    ()=>run(()=>openTab('Work Orders',doc)),()=>page.classList.contains('active')&&card.isConnected)));
+  if(doc.kind==='estimate'){
+   card.append(action('Create work order',()=>openTab('Work Orders',{new:true,template:doc.data})));
+  }else{
+   card.append(action('Edit work order',()=>card.replaceWith(orderEditor(doc))));
+   card.append(action('Generate Invoice',()=>generateInvoice(doc,card)));
    card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
-   card.append(action('Send as estimate',()=>mechanicInvoices.sendEstimate(doc.data,async()=>doc)));
-   card.append(action('Finish as invoice',()=>mechanicInvoices.submitWorkOrder(doc.data,async()=>doc,doc.id)));
   }
   body.append(card);
  }
@@ -717,7 +742,8 @@ const mechanicWorkspace = (() => {
    }
   }
   search.addEventListener('input',()=>{invoiceSearch=search.value;paint()});
-  const tools=row();tools.append(action('Edit invoice template',()=>openTab('Invoice Template')));
+  const tools=row();tools.append(action('Edit invoice template',()=>openTab('Invoice Template')),
+   action('Annual DOT inspection history',()=>annualDotInspections.openMechanic()));
   body.append(tools,summary,searchField);
   if(selected){
    const latest=saved.find(invoice=>invoice.id===selected.id);
@@ -829,12 +855,12 @@ const mechanicWorkspace = (() => {
  }
  async function branding(){
   const v=generation, doc=(await list('branding'))[0], d=doc?.data||{};if(v!==generation)return;
-  const template=d.template||{},kinds=['Invoice','Work Order','Estimate'];
+  const template=d.template||{},kinds=['Invoice','Work Order'];
   let logo=d.logo||'',logoRequest=0;
   function settings(f){
    const fields=f.elements;
    return {tax_rules:readTaxRules(),name:fields.name.value.trim(),contact:fields.contact.value.trim(),logo:fields.remove_logo.checked?'':logo,template:{
-    invoice_title:fields.invoice_title.value.trim(),order_title:fields.order_title.value.trim(),estimate_title:fields.estimate_title.value.trim(),
+    ...template,invoice_title:fields.invoice_title.value.trim(),order_title:fields.order_title.value.trim(),
     footer:fields.footer.value.trim(),invoice_notice:fields.invoice_notice.value.trim(),
     show_truck:fields.show_truck.checked,show_description:fields.show_description.checked,
     hidden_invoice_fields:visibility.hiddenFields(),
@@ -847,16 +873,15 @@ const mechanicWorkspace = (() => {
    '<label><input name="remove_logo" type="checkbox"> Remove header image</label>'+
    '<p class="muted" data-logo-status role="status"></p><div class="form-grid fleet-account-fields">'+
    input('invoice_title','Invoice file and email title','text',template.invoice_title||'',false,'maxlength="60" placeholder="Invoice"')+
-   input('order_title','Work order title','text',template.order_title||'',false,'maxlength="60" placeholder="Work Order"')+
-   input('estimate_title','Estimate title','text',template.estimate_title||'',false,'maxlength="60" placeholder="Estimate"')+'</div>'+
+   input('order_title','Work order title','text',template.order_title||'',false,'maxlength="60" placeholder="Work Order"')+'</div>'+
    notes('invoice_notice','Invoice notice',template.invoice_notice??template.footer)+
    '<p class="muted">This notice prints at the bottom of every customer invoice.</p>'+
-   notes('footer','Work order and estimate footer',template.footer)+
+   notes('footer','Work order footer',template.footer)+
    '<fieldset class="mechanic-invoice-visibility" data-invoice-visibility><legend>Show on customer invoices by default</legend></fieldset>'+
-   '<label class="field"><span><input name="show_truck" type="checkbox" '+(template.show_truck===false?'':'checked')+'> Show truck details on work orders and estimates</span></label>'+
-   '<label class="field"><span><input name="show_description" type="checkbox" '+(template.show_description===false?'':'checked')+'> Show work description on work orders and estimates</span></label>'+
+   '<label class="field"><span><input name="show_truck" type="checkbox" '+(template.show_truck===false?'':'checked')+'> Show truck details on work orders</span></label>'+
+   '<label class="field"><span><input name="show_description" type="checkbox" '+(template.show_description===false?'':'checked')+'> Show work description on work orders</span></label>'+
    '<fieldset class="mechanic-tax-settings"><legend>Tax Settings</legend>'+
-   '<p class="muted">Set the rates and taxable charges for your shop. These defaults apply to new work orders and estimates. Your shop is responsible for choosing and collecting the applicable taxes.</p>'+
+   '<p class="muted">Set the rates and taxable charges for your shop. These defaults apply to new work orders. Your shop is responsible for choosing and collecting the applicable taxes.</p>'+
    '<div data-tax-rules></div><button type="button" class="outline" data-add-tax>Add tax rate</button></fieldset>'+
    select('preview_type','Preview document',kinds,'Invoice'),'Save template',async f=>{
     if([...taxRules.children].some(rule=>!rule.querySelector('[data-tax-category]:checked')))
@@ -897,7 +922,7 @@ const mechanicWorkspace = (() => {
   for(const rule of (d.tax_rules||[]).slice(0,maxTaxRules))addTaxRule(rule);
   addTax.addEventListener('click',()=>addTaxRule().querySelector('input').focus());
   function sampleDocument(){
-   const kind={Invoice:'invoice','Work Order':'order',Estimate:'estimate'}[f.elements.preview_type.value];
+   const kind={Invoice:'invoice','Work Order':'order'}[f.elements.preview_type.value];
    const business=f.elements.name.value.trim()||'Sample Repair Shop';
    const issued=today(),due=new Date(issued+'T00:00:00Z');
    due.setUTCDate(due.getUTCDate()+30);
@@ -946,22 +971,12 @@ const mechanicWorkspace = (() => {
   if(!docs.length)body.append(el('p','No shared documents.'));
   for(const doc of docs){const card=await documentPanel(doc,true);if(v!==generation)return;body.append(card)}
  }
- function renderNavigation(nav, selected){
-  nav.replaceChildren(...['Work Orders','Estimates','Annual DOT'].map(tab=>{
-   const button=action(tab,()=>tab==='Annual DOT'?annualDotInspections.openMechanic():openTab(tab));
-   button.setAttribute('aria-pressed',String(tab===selected));
-   return button;
-  }));
- }
- const renderers={'Work Orders':s=>documents('order',s),'Estimates':s=>documents('estimate',s),Invoices:invoices,Records:records,Parts:()=>{},Assets:assets,Ledger:ledger,'Invoice Template':branding,'Shared Documents':inbox};
+ const renderers={'Work Orders':workOrders,Invoices:invoices,Records:records,Parts:()=>{},Assets:assets,Ledger:ledger,'Invoice Template':branding,'Shared Documents':inbox};
  async function openTab(tab, selected){
   if(!currentUser)return;
   const role=accountTypeFor(currentUser);
   if(tab!=='Shared Documents'&&role!=='mechanic')return;
-  const v=++generation;activeTab=tab;page.dataset.section=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
-  const nav=by('mechanicWorkspaceNav');
-  if(role==='mechanic'&&!['Invoices','Invoice Template','Ledger','Records','Parts'].includes(tab))renderNavigation(nav,tab);
-  else nav.replaceChildren();
+  const v=++generation;page.dataset.section=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
   body.replaceChildren();status.textContent='Loading…';
   await renderers[tab](selected);
   if(v===generation&&status.textContent==='Loading…')status.textContent='';
@@ -986,7 +1001,9 @@ const mechanicWorkspace = (() => {
    try{return await save('invoice',{...data,revision:crypto.randomUUID()})}
    catch(error){
     if(error.code!=='23505')throw error;
-    throw Error('This work order already has an invoice. Reopen it to view the saved version.');
+    const saved=await invoiceForWorkOrder(data.work_order_id);
+    if(!saved)throw error;
+    return saved;
    }
   }
   if(existing.data.paid_on)throw Error('Move this invoice to Processing before editing it.');
@@ -998,10 +1015,6 @@ const mechanicWorkspace = (() => {
   else if(role==='driver')showPage('dashboardPage');
   else void openOwnRigTrackerProfile();
  };
- async function deliveryFleets(){return (await delivery('destinations')).filter(item=>item.id.startsWith('fleet:'))}
- function sendToFleet(documentId,destination,asEstimate=false){
-  return delivery(asEstimate?'send_estimate':'send',{document_id:documentId,destination});
- }
- return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentView,documentTitle,number,estimateFromWorkOrder,
-  invoiceWorkDetails,invoiceLineKind,invoiceVisibilityChoices,deliveryFleets,sendToFleet,renderNavigation,lineTotal,taxLines};
+ return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentView,documentTitle,
+  invoiceWorkDetails,invoiceLineKind,invoiceVisibilityChoices,lineTotal,taxLines};
 })();
