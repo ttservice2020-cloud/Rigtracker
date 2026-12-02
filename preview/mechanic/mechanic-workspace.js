@@ -318,12 +318,13 @@ const mechanicWorkspace = (() => {
   return card;
  }
  const cents=s=>Math.round(Number(s||0)*100);
- function addPart(host, part, markedCost, onChange, onRemove){
+ const partMoneyAttributes='min="0" max="9999999" step=".01" inputmode="decimal"';
+ function addPart(host, part, {markedCost,vendorTax}, onChange, onRemove){
   const r=el('fieldset');r.className='mechanic-part-row';r.setAttribute('aria-label','Part');
-  const cost=markedCost??part.price;
+  const cost=vendorTax?.cost??markedCost??part.price;
   r.innerHTML=input('name','Part name','text',part.name||'',true)+input('part','Part number','text',part.number||'')+
    input('quantity','Qty','number',part.quantity??1,true,'min=".01" max="99999.99" step=".01" inputmode="decimal"')+
-   input('price','Unit cost (USD)','number',cost==null?'':cost/100,true,'min="0" max="9999999" step=".01" inputmode="decimal"');
+   input('price','Unit cost before tax','number',cost==null?'':cost/100,true,partMoneyAttributes);
   r.querySelector('[name=quantity]').setAttribute('aria-label','Quantity');
   const choice=el('label'), toggle=el('input');
   choice.className='mechanic-markup-toggle';toggle.type='checkbox';
@@ -338,6 +339,14 @@ const mechanicWorkspace = (() => {
   }
   r.append(choice,readout('Unit price','data-part-price'),readout('Amount','data-part-amount'),
    action('Remove part',()=>{r.remove();onRemove()}));
+  const vendorCost=el('details');vendorCost.className='mechanic-vendor-tax';
+  vendorCost.open=Boolean(vendorTax);
+  vendorCost.innerHTML='<summary>Vendor tax · Private</summary><div class="mechanic-vendor-tax-fields">'+
+   input('vendor_tax','Vendor tax paid per unit (USD)','number',vendorTax?vendorTax.paid/100:'',false,partMoneyAttributes)+
+   '<label class="mechanic-markup-toggle"><input type="checkbox" name="recover_vendor_tax" '+
+   (vendorTax?.recover?'checked':'')+'> Include in customer part price</label></div>'+
+   '<p class="muted">Included vendor tax is added to unit cost before markup. Customer sales tax is calculated separately.</p>';
+  r.append(vendorCost);
   host.append(r);
   return r;
  }
@@ -345,25 +354,32 @@ const mechanicWorkspace = (() => {
   const basisPoints=Math.round(Number(markup.value)*100);
   const validRate=Number.isSafeInteger(basisPoints)&&basisPoints>=0;
   markup.setCustomValidity(validRate?'':'Enter a valid nonnegative markup percentage.');
-  const markedCosts=[];
+  const markedCosts=[],vendorTaxes=[];
   const parts=[...host.children].map(row=>{
    const costField=row.querySelector('[name=price]'), cost=cents(costField.value);
    const quantityField=row.querySelector('[name=quantity]');
    const quantity=quantityField.validity.valid?Number(quantityField.value):0;
    const marked=row.querySelector('[name=apply_markup]').checked;
-   const finalPrice=marked&&validRate?cost+Math.round(cost*basisPoints/10000):cost;
-   const validPrice=Number.isSafeInteger(finalPrice)&&finalPrice<=maxPartPrice;
+   const vendorTaxField=row.querySelector('[name=vendor_tax]');
+   const paid=vendorTaxField.validity.valid?cents(vendorTaxField.value):0;
+   const recover=row.querySelector('[name=recover_vendor_tax]').checked;
+   const basis=cost+(recover?paid:0);
+   const finalPrice=marked&&validRate?basis+Math.round(basis*basisPoints/10000):basis;
+   const validPrice=Number.isSafeInteger(finalPrice)&&finalPrice>=0&&finalPrice<=maxPartPrice;
    costField.setCustomValidity(validPrice?'':'The final part price must be $9,999,999 or less.');
    const preview=row.querySelector('[data-part-price]'), displayed=costField.value&&validPrice?cash(finalPrice):'—';
    if(preview.textContent!==displayed)preview.textContent=displayed;
    const amount=row.querySelector('[data-part-amount]'), extended=displayed!=='—'&&quantity?cash(lineTotal(quantity,finalPrice)):'—';
    if(amount.textContent!==extended)amount.textContent=extended;
    markedCosts.push(marked?cost:null);
+   vendorTaxes.push(paid>0?{cost,paid,recover}:null);
    return {name:row.querySelector('[name=name]').value.trim(),number:row.querySelector('[name=part]').value.trim(),
     quantity,price:validPrice?finalPrice:0};
   });
   // Keep costs and markup outside the customer-facing parts array.
-  return {parts, internalPartPricing:{basisPoints,markedCosts}};
+  const internalPartPricing={basisPoints,markedCosts};
+  if(vendorTaxes.some(Boolean))internalPartPricing.vendorTaxes=vendorTaxes;
+  return {parts,internalPartPricing};
  }
  function watchWorkOrderHistory(f,parts,appendParts,refreshTotals){
   const message=f.querySelector('[data-order-match]');
@@ -425,7 +441,7 @@ const mechanicWorkspace = (() => {
      }
      if(!parts.children.length&&!edited.has('part_count')&&!edited.has('part_markup')){
       if(Number.isSafeInteger(pricing?.basisPoints))copy('part_markup',pricing.basisPoints/100);
-      borrowedRows=appendParts(values);
+      borrowedRows=appendParts(values,false);
      }
      refreshTotals();
      message.textContent='Filled from '+caption(order)+'. Review before saving.';
@@ -482,11 +498,11 @@ const mechanicWorkspace = (() => {
     const pricing=partPrices(parts,f.elements.part_markup);
     if(!f.reportValidity())return;
     values.parts=pricing.parts;
-    if(pricing.internalPartPricing.basisPoints||pricing.internalPartPricing.markedCosts.some(cost=>cost!=null)){
+    if(pricing.internalPartPricing.basisPoints||pricing.internalPartPricing.markedCosts.some(cost=>cost!=null)||pricing.internalPartPricing.vendorTaxes){
      values.internalPartPricing=pricing.internalPartPricing;
     }
     values.labor={mode:values.mode,hours:values.mode==='By time'?Number(values.hours):0,rate:cents(values.rate)};
-    for(const k of ['name','part','quantity','price','mode','hours','rate','part_markup','part_count','apply_markup'])delete values[k];
+    for(const k of ['name','part','quantity','price','mode','hours','rate','part_markup','part_count','apply_markup','vendor_tax','recover_vendor_tax'])delete values[k];
     if(inspectFields){
      const components=[...inspectFields.querySelectorAll('select')];
      values.inspection=Object.fromEntries([...inspectFields.querySelectorAll('input:not([type=checkbox]),textarea')].map(e=>[e.name,e.value.trim()]));
@@ -522,7 +538,7 @@ const mechanicWorkspace = (() => {
    add.disabled=parts.children.length>=maxParts;
    updateTotal();
   }
-  const addEmptyPart=()=>addPart(parts,{},null,updateTotal,syncPartCount);
+  const addEmptyPart=()=>addPart(parts,{},{},updateTotal,syncPartCount);
   function setPartCount(removalAllowed){
    if(count.value===''||!count.validity.valid)return;
    const target=Number(count.value);
@@ -554,10 +570,13 @@ const mechanicWorkspace = (() => {
    newPart.querySelector('[name=name]').focus();
   });
   f.querySelector('[data-parts]').append(parts,add);
-  function appendParts(values){
+  function appendParts(values,includeVendorTax=true){
+   const pricing=values.internalPartPricing;
    return (values.parts||[]).map((part,index)=>{
-    const markedCost=values.internalPartPricing?.markedCosts?.[index];
-    return addPart(parts,part,Number.isSafeInteger(markedCost)?markedCost:null,updateTotal,syncPartCount);
+    const markedCost=pricing?.markedCosts?.[index];
+    const vendorTax=pricing?.vendorTaxes?.[index];
+    const suggestedPart=!includeVendorTax&&vendorTax?{...part,price:vendorTax.cost}:part;
+    return addPart(parts,suggestedPart,{markedCost,vendorTax:includeVendorTax?vendorTax:null},updateTotal,syncPartCount);
    });
   }
   appendParts(d);

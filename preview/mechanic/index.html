@@ -520,6 +520,11 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .mechanic-part-readout{display:grid;grid-template-rows:auto minmax(40px,auto);align-items:center}
 .mechanic-part-readout output{font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .mechanic-part-row>button{min-height:40px;padding:6px 8px;font-size:13px;justify-self:start}
+.mechanic-vendor-tax{grid-column:1 / -1;font-size:14px}
+.mechanic-vendor-tax summary{cursor:pointer;width:fit-content;padding:4px 0}
+.mechanic-vendor-tax-fields{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px;margin-top:6px}
+.mechanic-vendor-tax-fields .field{max-width:15rem}
+.mechanic-vendor-tax p{margin:4px 0}
 @container mechanic-parts (max-width:755px){.mechanic-part-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container mechanic-parts (max-width:420px){.mechanic-part-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mechanic-markup-toggle input[type="checkbox"]{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:var(--accent)}
@@ -2810,7 +2815,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./preview/mechanic/report-pdf.js?v=invoice-visibility-1"></script>
 <script src="./preview/mechanic/mechanic-email.js?v=1"></script>
-<script src="./preview/mechanic/mechanic-workspace.js?v=invoice-tax-1"></script>
+<script src="./preview/mechanic/mechanic-workspace.js?v=vendor-tax-1"></script>
 <script src="./preview/mechanic/mechanic-invoices.js?v=invoice-tax-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
