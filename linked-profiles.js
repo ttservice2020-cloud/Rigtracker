@@ -469,19 +469,6 @@ async function saveRigTrackerPassword(event){
  }finally{button.disabled=false}
 }
 
-async function sendCompanyEmailConfirmation(button){
- const email=document.getElementById('email');
- if(!email.value||!email.reportValidity()){email.focus();return}
- if(!supabaseClient||button.disabled)return;
- button.disabled=true;
- try{
-  const {error}=await supabaseClient.auth.resend({
-   type:'signup',email:email.value.trim(),options:{emailRedirectTo:window.location.origin}
-  });
-  showToast(error?error.message:'Check your email for a confirmation link.');
- }finally{button.disabled=false}
-}
-
 function resetLinkedProfileScreens(){
  fleetLinkRead=null;
  ownProfileRead=null;

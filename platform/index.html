@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1524">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self'; connect-src https://pxxikzzfrcncwufpzdfp.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="./platform.css">
+<title>Platform Owner · RigTracker Pro</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" defer></script>
+<script src="./platform.js" defer></script>
+</head>
+<body>
+<header class="brand">
+  <div class="shell bar">
+    <span class="logo"><img src="../icons/rigtracker-192.png" width="34" height="34" alt="">RigTracker Pro</span>
+    <button id="sign-out" type="button" hidden>Sign out</button>
+  </div>
+</header>
+<main class="shell">
+  <section id="access" class="card access" aria-labelledby="access-title">
+    <h1 id="access-title">Platform Owner sign-in</h1>
+    <p id="access-message" role="status">Checking your session…</p>
+    <form id="sign-in" hidden>
+      <label for="owner-email">Email address</label>
+      <input id="owner-email" autocomplete="username" type="email" required>
+      <label for="owner-password">Password</label>
+      <input id="owner-password" autocomplete="current-password" type="password" required>
+      <button class="primary" id="submit" type="submit">Sign in</button>
+    </form>
+    <a href="../">Back to RigTracker Pro</a>
+  </section>
+
+  <section id="overview" hidden aria-labelledby="overview-title">
+    <div class="bar heading">
+      <div><h1 id="overview-title">Platform Owner</h1><p>Profile counts and site tools</p></div>
+      <button type="button" id="refresh">Refresh counts</button>
+    </div>
+    <p id="overview-status" class="status" role="status"></p>
+    <div class="stats">
+      <div class="card metric"><span>Total profiles</span><strong id="total_profiles"></strong></div>
+      <div class="card metric"><span>Confirmed accounts</span><strong id="confirmed_accounts"></strong></div>
+      <div class="card metric"><span>New confirmed accounts · 30 days</span><strong id="new_accounts"></strong></div>
+      <div class="card metric"><span>Signed in during the last 30 days</span><strong id="recent_sign_ins"></strong></div>
+    </div>
+    <div class="columns">
+      <section class="card" aria-labelledby="breakdown-title">
+        <h2 id="breakdown-title">Profiles by type</h2>
+        <dl class="breakdown">
+          <div><dt>Fleet Admin</dt><dd id="fleet_admin"></dd></div>
+          <div><dt>Owner Op</dt><dd id="owner_op"></dd></div>
+          <div><dt>Company Driver</dt><dd id="company_driver"></dd></div>
+          <div><dt>Mechanic</dt><dd id="mechanic"></dd></div>
+          <div><dt>Office</dt><dd id="office"></dd></div>
+          <div class="subgroup"><dt>Office profiles with Dispatch access</dt><dd id="dispatch_office"></dd></div>
+        </dl>
+      </section>
+      <section class="card" aria-labelledby="tools-title">
+        <h2 id="tools-title">Site tools</h2>
+        <ul class="tools">
+          <li><a href="https://github.com/ttservice2020-cloud/Rigtracker" target="_blank" rel="noopener noreferrer">GitHub repository</a></li>
+          <li><a href="https://supabase.com/dashboard/project/pxxikzzfrcncwufpzdfp" target="_blank" rel="noopener noreferrer">Supabase project</a></li>
+        </ul>
+      </section>
+    </div>
+    <p class="fine">Profile totals include live profile records awaiting email confirmation. Account totals count each confirmed login once.</p>
+  </section>
+</main>
+</body>
+</html>

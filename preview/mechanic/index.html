@@ -187,12 +187,9 @@ main:has(> #appScreen.site-split){max-width:none;padding-inline:clamp(8px,1vw,20
 .login-hero p{font-size:clamp(18px,2.6vw,28px);margin:8px}
 .login-card{background:linear-gradient(145deg,#142238,#080d15);border:1px solid #263e5b;border-radius:28px;padding:clamp(24px,5vw,56px);box-shadow:0 10px 45px #000}
 .login-card h2{text-align:center;font-size:clamp(34px,5vw,54px);margin-bottom:30px}
-.role-tabs{display:flex;flex-wrap:wrap;gap:1px;background:#2b4059;border:1px solid #2b4059;border-radius:15px;overflow:hidden;margin-bottom:28px}
-.role-tab{flex:1 1 95px;background:#101824;color:#fff;border:0;padding:16px 8px;font-size:clamp(16px,2.4vw,19px);font-weight:800}
-.role-tab.active{background:linear-gradient(180deg,#43a2ff,#176bc1);color:#fff}
 .login-field{margin:18px 0}
 .login-field label{display:block;font-size:18px;font-weight:700;margin-bottom:8px}
-.login-field input{width:100%;min-height:58px;background:#0b1420;color:#f3f7fc;border:1px solid #344d6a;border-radius:12px;padding:14px;font-size:18px}
+.login-field input,.login-field select{width:100%;min-height:58px;background:#0b1420;color:#f3f7fc;border:1px solid #344d6a;border-radius:12px;padding:14px;font-size:18px}
 .login-actions{margin-top:38px}
 .link-row{text-align:right;margin:10px 0 20px}
 .link-btn{background:none;border:0;color:var(--accent-hover);text-decoration:underline;font-size:16px}
@@ -261,7 +258,6 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  .sleeper-grid .primary-btn,.sleeper-grid .secondary-btn{grid-column:1/-1}
  .panel{padding:16px}
  .login-card{padding:22px 18px}
- .role-tab{font-size:16px;padding:13px 4px}
  .login-card h2{font-size:36px}
  .login-field label{font-size:16px}
  .login-field input{min-height:52px}
@@ -713,16 +709,19 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   </div>
   <div class="login-card">
    <h2 id="authHeading">Welcome back</h2>
-   <div class="role-tabs">
-    <button class="role-tab active" data-role="driver" onclick="chooseRole('driver')">Owner Op</button>
-    <button class="role-tab" data-role="company" onclick="chooseRole('company')">Company Driver</button>
-    <button class="role-tab" data-role="fleet" onclick="chooseRole('fleet')">Fleet Admin</button>
-    <button class="role-tab" data-role="employee" onclick="chooseRole('employee')">Office</button>
-    <button class="role-tab" data-role="mechanic" onclick="chooseRole('mechanic')">Mechanic</button>
-   </div>
-   <form id="authForm" onsubmit="submitAuth(event)">
-    <div class="login-field"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" placeholder="Enter your email address" required></div>
-    <div class="login-field hidden"><label for="employeeUsername">Username</label><input id="employeeUsername" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tts-106106" maxlength="27" required disabled></div>
+   <form id="authForm">
+    <div class="login-field hidden">
+     <label for="signupAccountType">Account type</label>
+     <select id="signupAccountType" required disabled>
+      <option value="">Select account type</option>
+      <option value="driver">Owner Op</option>
+      <option value="company_driver">Company Driver</option>
+      <option value="fleet">Fleet Admin</option>
+      <option value="mechanic">Mechanic</option>
+     </select>
+     <p class="muted">Office accounts are created by your fleet admin.</p>
+    </div>
+    <div class="login-field"><label for="email" id="authEmailLabel">Email or office username</label><input id="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
     <div class="login-field hidden"><label for="signupFleetId">Fleet ID</label><input id="signupFleetId" maxlength="20" pattern="[A-Za-z0-9]{1,20}" autocapitalize="none" placeholder="tts" required disabled></div>
     <fieldset id="companySignupFields" class="hidden" aria-label="Company Driver profile details" disabled>
      <div class="login-field"><label for="signupCompanyFirstName">First name</label><input id="signupCompanyFirstName" name="first_name" autocomplete="given-name" maxlength="100" required></div>
@@ -733,9 +732,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <div class="login-field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>
     <div class="login-actions"><button id="authSubmit" class="primary-btn full" type="submit">Sign In</button></div>
    </form>
-   <div class="link-row hidden" id="companyConfirmRow"><button class="link-btn" type="button" onclick="sendCompanyEmailConfirmation(this)">Send confirmation email</button></div>
-   <div class="link-row" id="authForgotRow"><button class="link-btn" onclick="forgotPassword()">Forgot password?</button></div>
-   <div class="login-bottom" id="authSwitchRow"><span id="authSwitchLabel">New to RigTracker Pro?</span> <button class="inline-link" id="authSwitch" onclick="toggleAuthMode()">Create an account</button></div>
+   <div class="link-row hidden" id="authConfirmRow"><button class="link-btn" type="button" id="authResend">Send confirmation email</button></div>
+   <div class="link-row" id="authForgotRow"><button class="link-btn" type="button" id="authForgot">Forgot password?</button></div>
+   <div class="login-bottom" id="authSwitchRow"><span id="authSwitchLabel">New to RigTracker Pro?</span> <button class="inline-link" id="authSwitch" type="button">Create an account</button></div>
    <div class="link-row"><button class="link-btn" type="button" data-install-app>Install App</button></div>
   </div>
  </div>
@@ -2869,13 +2868,12 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./owner-op-tools.js?v=1"></script>
 <script src="./fleet-office-communications.js?v=realtime-1"></script>
 <script src="./message-realtime.js?v=site-split-2"></script>
+<script src="./account-sign-in.js?v=1"></script>
 <script>
 const usingPreview = previewLab.isFrame || Boolean(siteSplitView.context?.preview);
 const previewConnection = previewLab.isFrame && window.supabase ? previewLab.connectPreview(window.supabase) : null;
 const supabaseClient = siteSplitView.isPane ? (usingPreview ? siteSplitView.context?.client : null) : previewConnection?.client;
 let currentUser = null;
-let selectedRole = 'driver';
-let signUpMode = false;
 let selectedYear = String(new Date().getFullYear());
 let settlements = [];
 let editingSettlement = null;
@@ -2921,6 +2919,7 @@ function showPage(id){
 }
 function accountTypeFor(user){
  const trustedType=user?.app_metadata?.account_type;
+ if(trustedType==='platform_owner')return 'platform_owner';
  if(trustedType==='fleet_employee')return 'employee';
  if(trustedType==='company_driver')return 'company';
  if(trustedType==='mechanic')return 'mechanic';
@@ -2971,7 +2970,7 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
  }
  employeeNavTop.classList.toggle('hidden',role!=='employee'&&!profileReady);
 }
-const accountLabels={driver:'Owner Op',company:'Company Driver',fleet:'Fleet Admin',employee:'Office',mechanic:'Mechanic'};
+const accountLabels={driver:'Owner Op',company:'Company Driver',fleet:'Fleet Admin',employee:'Office',mechanic:'Mechanic',platform_owner:'Platform Owner'};
 let passwordRecoveryRequested=new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery';
 let adminFleetId=null;
 let fleetSection='dashboard';
@@ -2980,7 +2979,6 @@ let fleetOverviewRequest=0;
 let fleetPresenceTimer=null;
 let employeePresenceWrite=null;
 let fleetOnlineRequest=null;
-let authBusy=false;
 let signingOut=false;
 
 function openAccountSettings(){
@@ -3015,7 +3013,7 @@ document.getElementById('accountSettingsDialog').addEventListener('close',()=>{
  document.getElementById('accountDeleteStatus').textContent='';
 });
 function canManageOwnAccountDeletion(user){
- return Boolean(user?.email&&!usingPreview&&accountTypeFor(user)!=='employee'
+ return Boolean(user?.email&&!usingPreview&&!['employee','platform_owner'].includes(accountTypeFor(user))
   &&!/@fleet-login\.rigtrackerpro\.com$/i.test(user.email));
 }
 async function accountDeletion(action,fields={}){
@@ -3091,112 +3089,15 @@ async function scheduleAccountDeletion(event){
  }
 }
 
-function updateAuthForm(){
- const employee=selectedRole==='employee';
- const fleetSignup=selectedRole==='fleet'&&signUpMode;
- const companySignup=selectedRole==='company'&&signUpMode;
- document.getElementById('authHeading').textContent=fleetSignup?'Create your Fleet Admin account'
-  :signUpMode?'Create your '+accountLabels[selectedRole]+' account':accountLabels[selectedRole]+' sign-in';
- document.getElementById('authSubmit').textContent=signUpMode?'Create Account':'Sign In';
- document.getElementById('authSwitchLabel').textContent=signUpMode?'Already have an account?':'New to RigTracker Pro?';
- document.getElementById('authSwitch').textContent=signUpMode?'Sign In':'Create an account';
- document.getElementById('password').autocomplete=signUpMode?'new-password':'current-password';
- for(const [id,visible] of [['email',!employee],['employeeUsername',employee],['signupFleetId',fleetSignup]]){
-  const field=document.getElementById(id);
-  field.closest('.login-field').classList.toggle('hidden',!visible);
-  field.disabled=!visible;
- }
- const companyFields=document.getElementById('companySignupFields');
- companyFields.disabled=!companySignup;
- companyFields.classList.toggle('hidden',!companySignup);
- document.getElementById('authForgotRow').classList.toggle('hidden',employee||companySignup);
- document.getElementById('authSwitchRow').classList.toggle('hidden',employee);
- document.getElementById('companyConfirmRow').classList.toggle('hidden',selectedRole!=='company'||companySignup);
-}
-function chooseRole(role){
- if(authBusy)return;
- if(selectedRole!==role)signUpMode=false;
- selectedRole=role;
- document.querySelectorAll('.role-tab').forEach(button=>button.classList.toggle('active',button.dataset.role===role));
- updateAuthForm();
-}
-function toggleAuthMode(){
- if(authBusy||selectedRole==='employee')return;
- signUpMode=!signUpMode;
- updateAuthForm();
-}
 const passwordRequirements = "Use at least 8 characters, one uppercase letter, and one symbol such as !@$#%&.";
 function meetsPasswordRequirements(password){
  return typeof password === 'string' && password.length >= 8 && /[A-Z]/.test(password) && /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/.test(password)
     && new TextEncoder().encode(password).length <= 72;
 }
-async function submitAuth(event){
- event.preventDefault();
- if(authBusy)return;
- if(!supabaseClient){showToast('Sign-in could not start. Refresh the page and try again.');return}
- const role=selectedRole;
- let email=document.getElementById('email').value.trim();
- if(role==='employee'){
-  const username=document.getElementById('employeeUsername').value.trim().toLowerCase();
-  if(!/^[a-z0-9]{1,20}-[0-9]{1,6}$/.test(username)){showToast('Enter your Fleet ID and Employee ID, like tts-106106.');return}
-  email=username+'@fleet-login.rigtrackerpro.com';
- }
- const passwordField=document.getElementById('password');
- const password=passwordField.value;
- const button=document.getElementById('authSubmit');
- authBusy=true;
- button.disabled=true;
- try{
-  if(signUpMode&&role!=='employee'){
-   if(!meetsPasswordRequirements(password)){showToast(passwordRequirements);return}
-   const data={account_type:role==='company'?'company_driver':role};
-   if(role==='fleet')data.requested_fleet_id=document.getElementById('signupFleetId').value.trim().toLowerCase();
-   const companyFields=role==='company'?document.querySelectorAll('#companySignupFields input'):[];
-   for(const field of companyFields){
-    const value=field.value.trim();
-    if(!value){showToast('Complete all Company Driver fields.');field.focus();return}
-    data[field.name]=value;
-   }
-   const result=await supabaseClient.auth.signUp({email,password,options:{data,emailRedirectTo:window.location.origin}});
-   if(result.error)throw result.error;
-   passwordField.value='';
-   for(const field of companyFields)field.value='';
-   signUpMode=false;
-   updateAuthForm();
-   if(result.data.session)await openSignedInApp(result.data.user);
-   else showToast('Check your email to confirm your account, then sign in as '+accountLabels[role]+'.');
-  }else{
-   const result=await supabaseClient.auth.signInWithPassword({email,password});
-   if(result.error)throw result.error;
-   passwordField.value='';
-   await openSignedInApp(result.data.user);
-   if(currentUser===result.data.user&&!document.getElementById('rigTrackerPasswordPage').classList.contains('active')){
-    await authClockReminder.offer(result.data.user,'clock_in');
-   }
-  }
- }catch(error){
-  showToast(role==='employee'?'Sign-in failed. Check your username and password.'
-   :role==='company'&&error.code==='email_not_confirmed'?'Confirm your email first. Tap Send confirmation email.'
-   :error.message||'Sign-in failed. Please try again.');
- }finally{
-  authBusy=false;
-  button.disabled=false;
- }
-}
-async function forgotPassword(){
- if(selectedRole==='employee')return;
- if(!supabaseClient){showToast('Sign-in is not available right now.');return}
- const email=document.getElementById('email').value.trim();
- if(!email){showToast('Enter your email address first.');return}
- const result=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});
- showToast(result.error?result.error.message:'Password reset link sent. Check your email.');
-}
 async function openSignedInApp(user){
  const accountType=accountTypeFor(user);
- if(selectedRole!==accountType){
-  await supabaseClient.auth.signOut();
-  currentUser=null;
-  showToast('Select '+accountLabels[accountType]+' to sign in to this account.');
+ if(accountType==='platform_owner'&&!passwordRecoveryRequested){
+  if(!usingPreview)window.location.replace(new URL('./platform/',document.baseURI).href);
   return;
  }
  if(canManageOwnAccountDeletion(user)){
@@ -4157,7 +4058,6 @@ async function startApp(){
    return;
   }
   const {user,startInMessages}=siteSplitView.context;
-  chooseRole(accountTypeFor(user));
   try{
    await openSignedInApp(user);
    if(currentUser===user&&startInMessages)companyMessaging.open('fleet');
@@ -4173,7 +4073,6 @@ async function startApp(){
   try{
    const session=await previewConnection?.session;
    if(!session)throw new Error('No preview session');
-   chooseRole(accountTypeFor(session.user));
    await openSignedInApp(session.user);
   }catch{
    label.textContent='Could not open this profile. Return to the profile grid and try again.';
@@ -4196,7 +4095,6 @@ async function startApp(){
  const result=await supabaseClient.auth.getSession();
  if(result.data&&result.data.session){
   const user=result.data.session.user;
-  chooseRole(accountTypeFor(user));
   try{await openSignedInApp(user)}
   catch(error){showToast(error.message||'Could not open your account. Sign in again.')}
  }else{
@@ -4204,6 +4102,18 @@ async function startApp(){
   if(notice){sessionStorage.removeItem('rigtracker_auth_notice');showToast(notice);}
  }
 }
+accountSignIn.mount({
+ client:supabaseClient,
+ showMessage:showToast,
+ checkPassword:meetsPasswordRequirements,
+ passwordHint:passwordRequirements,
+ async openAccount(user,offerClock){
+  await openSignedInApp(user);
+  if(offerClock&&currentUser===user&&!document.getElementById('rigTrackerPasswordPage').classList.contains('active')){
+   await authClockReminder.offer(user,'clock_in');
+  }
+ }
+});
 startApp();
 </script>
 </body>
