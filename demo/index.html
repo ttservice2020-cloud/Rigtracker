@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1421">
+<title>Try RigTracker Pro</title>
+<link rel="stylesheet" href="./demo.css?v=1">
+<script src="../owner-settlement-records.js?v=quarterly-1" defer></script>
+<script src="./demo.js?v=1" defer></script>
+</head>
+<body>
+<header class="brand"><div class="shell bar">
+  <a class="logo" href="../"><img src="../icons/rigtracker-192.png" width="34" height="34" alt="">RigTracker Pro</a>
+  <a href="../">Sign in or create an account</a>
+</div></header>
+<main class="shell">
+  <h1>Try RigTracker Pro</h1>
+  <p>Pick an account type and explore with sample data. Changes reset when you reload.</p>
+  <nav id="roles" class="role-grid" aria-label="Account demos">
+    <a href="#fleet"><strong>Fleet Admin</strong><span>Add loads and assign drivers.</span></a>
+    <a href="#owner"><strong>Owner Op</strong><span>Enter a settlement and see your net payout.</span></a>
+    <a href="#driver"><strong>Company Driver</strong><span>Update an assigned load from pickup to delivery.</span></a>
+    <a href="#office"><strong>Office</strong><span>Try Dispatch, Payroll, Load Processing, and HR.</span></a>
+    <a href="../preview/mechanic/?tryout=1"><strong>Mechanic</strong><span>Turn a work order into a downloadable invoice.</span></a>
+  </nav>
+
+  <section id="fleet" class="workspace" aria-labelledby="fleet-title" hidden>
+    <h2 id="fleet-title">Fleet Admin</h2>
+    <div class="cards">
+      <section class="card"><h3>Dispatch board</h3><div data-load-board></div></section>
+      <section class="card"><h3>Add load</h3>
+        <form data-load-form>
+          <label>Load number<input name="number" required maxlength="30"></label>
+          <label>Pickup<input name="pickup" placeholder="Louisville, KY" required maxlength="70"></label>
+          <label>Delivery<input name="drop" placeholder="Indianapolis, IN" required maxlength="70"></label>
+          <label>Assign driver<select name="driver"><option>Morgan Lee</option><option>Jordan Rivera</option></select></label>
+          <button class="primary" type="submit">Add load</button>
+          <p data-status role="status" hidden></p>
+        </form>
+      </section>
+    </div>
+  </section>
+
+  <section id="owner" class="workspace" aria-labelledby="owner-title" hidden>
+    <h2 id="owner-title">Owner Op</h2>
+    <div class="cards">
+      <section class="card"><h3>Enter settlement</h3>
+        <form id="settlement">
+          <label>Pay date<input name="date" type="date" required></label>
+          <label>Gross pay ($)<input name="gross" type="number" min="0" max="9999999" step=".01" value="3200" required></label>
+          <div class="fields">
+            <label>Fuel ($)<input name="Fuel" type="number" min="0" max="9999999" step=".01" value="680" required></label>
+            <label>Insurance ($)<input name="Insurance" type="number" min="0" max="9999999" step=".01" value="125" required></label>
+            <label>Other deductions ($)<input name="Other" type="number" min="0" max="9999999" step=".01" value="50" required></label>
+          </div>
+          <p class="amount">Net payout <output id="net">$2,345.00</output></p>
+          <button class="primary" type="submit">Save sample settlement</button>
+          <p data-status role="status" hidden></p>
+        </form>
+      </section>
+      <section class="card"><h3>Saved settlements</h3><p id="settlement-summary"></p><div id="settlement-list"></div></section>
+    </div>
+  </section>
+
+  <section id="driver" class="workspace" aria-labelledby="driver-title" hidden>
+    <h2 id="driver-title">Company Driver</h2>
+    <div class="card"><h3>Morgan Lee’s loads</h3><div id="driver-loads"></div></div>
+  </section>
+
+  <section id="office" class="workspace" aria-labelledby="office-title" hidden>
+    <h2 id="office-title">Office</h2>
+    <nav id="office-tools" class="button-row" aria-label="Office demos">
+      <button type="button" data-tool="dispatch" aria-pressed="true">Dispatch</button>
+      <button type="button" data-tool="payroll" aria-pressed="false">Payroll</button>
+      <button type="button" data-tool="processing" aria-pressed="false">Load Processing</button>
+      <button type="button" data-tool="hr" aria-pressed="false">HR</button>
+    </nav>
+    <section class="card" data-office="dispatch" aria-labelledby="demo-dispatch-title">
+      <h3 id="demo-dispatch-title">Dispatch board</h3><div data-load-board></div>
+    </section>
+    <section class="card" data-office="payroll" aria-labelledby="demo-payroll-title" hidden>
+      <h3 id="demo-payroll-title">Payroll preview</h3>
+      <form id="payroll">
+        <div class="fields">
+          <label>Regular hours<input name="regular" type="number" min="0" max="168" step=".01" value="40" required></label>
+          <label>Overtime hours<input name="overtime" type="number" min="0" max="168" step=".01" value="4" required></label>
+          <label>Hourly rate ($)<input name="rate" type="number" min="0" max="9999" step=".01" value="25" required></label>
+        </div>
+        <p class="fine">This example uses 1.5× the hourly rate for the hours entered as overtime.</p>
+        <p class="amount">Sample gross pay <output id="gross-pay">$1,150.00</output></p>
+      </form>
+    </section>
+    <section class="card" data-office="processing" aria-labelledby="demo-processing-title" hidden>
+      <h3 id="demo-processing-title">Load Processing</h3>
+      <div id="delivery-documents"></div>
+    </section>
+    <section class="card" data-office="hr" aria-labelledby="demo-hr-title" hidden>
+      <h3 id="demo-hr-title">Employee roster</h3>
+      <div id="employees"></div>
+      <form id="employee">
+        <div class="fields">
+          <label>Sample employee name<input name="employeeName" required maxlength="80"></label>
+          <label>Office role<select name="role"><option>Dispatch</option><option>Payroll</option><option>Load Processing</option><option>HR</option><option>Office</option></select></label>
+        </div>
+        <button class="primary" type="submit">Add sample employee</button>
+        <p data-status role="status" hidden></p>
+      </form>
+    </section>
+  </section>
+</main>
+</body>
+</html>

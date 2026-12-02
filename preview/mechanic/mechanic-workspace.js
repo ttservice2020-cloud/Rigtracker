@@ -44,7 +44,10 @@ const mechanicWorkspace = (() => {
  function data(f){return Object.fromEntries([...new FormData(f)].filter(([,v])=>typeof v==='string').map(([k,v])=>[k,v.trim()]))}
  function result(r){if(r.error)throw r.error;return r.data}
  const documentColumns='id,kind,serial,data,work_order_number';
- function recordsQuery(kind){return supabaseClient.from(table).select(documentColumns+',created_at').eq('kind',kind).order('serial',{ascending:false})}
+ function recordsQuery(kind){
+  if(mechanicTryoutMode)return mechanicTryout.query(kind);
+  return supabaseClient.from(table).select(documentColumns+',created_at').eq('kind',kind).order('serial',{ascending:false});
+ }
  async function list(kind){return result(await recordsQuery(kind))}
  const normalized=value=>String(value??'').trim().toUpperCase();
  async function matchingWorkOrder(company,unit,isCurrent){
@@ -65,6 +68,7 @@ const mechanicWorkspace = (() => {
   return invoices;
  }
  async function save(kind, values, id){
+  if(mechanicTryoutMode)return mechanicTryout.save(kind,values,id);
   const records=supabaseClient.from(table);
   return result(await (id?records.update({data:values}).eq('id',id):records.insert({kind,data:values})).select(documentColumns).single());
  }
@@ -140,7 +144,8 @@ const mechanicWorkspace = (() => {
   const header=el('header'), identity=el('div');
   const business=documentHeader({...brand,name:d.business||brand.name},true);
   const finalNumber=/^INV-[0-9]{9}$/.test(d.number)?d.number:null;
-  identity.append(el('h3',finalNumber||d.work_order_number||documentTitle(doc,brand)));
+  const heading=finalNumber||d.work_order_number||documentTitle(doc,brand);
+  identity.append(el('h3',mechanicTryoutMode?'Demo invoice · '+heading:heading));
   for(const [label,value] of [[finalNumber?'Work order':'Invoice number',finalNumber?d.work_order_number:d.number],
    ['Issue date',d.issued],['Due date',d.due],['Paid on',d.paid_on]]){
    valueLine(identity,label,value);
@@ -195,6 +200,7 @@ const mechanicWorkspace = (() => {
    ['Labor Total',cash(sum(charges.filter(line=>invoiceLineKind(line)==='labor')))],
    ['Gross Total',cash(invoiceTotal(doc))],
   ]);
+  if(mechanicTryoutMode)sheet.append(el('p','SAMPLE ONLY. No payment due.'));
   const notice=brand.template?.invoice_notice??brand.template?.footer;
   if(notice)sheet.append(el('p',notice));
   return sheet;
@@ -303,18 +309,20 @@ const mechanicWorkspace = (() => {
   const title=documentTitle(doc,brandData),pdf=()=>reportPdf.makeFile(view,title);
   actions.append(action('Download PDF',async()=>downloadBlob(await pdf())));
   if(received)return card;
-  const emailLabel='Email '+labels[doc.kind].toLowerCase();
-  actions.append(action(emailLabel,()=>mechanicEmail.open({
-   label:emailLabel,email:doc.data.email,subject:title,
-   body:'Please see the attached '+labels[doc.kind].toLowerCase()+'.',file:pdf,
-  })));
-  const destinations=await delivery('destinations');
-  if(destinations.length){
-   const picker=el('select');picker.setAttribute('aria-label','Linked recipient');picker.innerHTML=options(destinations,'Select linked profile');
-   actions.append(picker,action('Send to linked profile',async()=>{
-    if(!picker.value)throw Error('Choose a linked profile.');
-    await delivery('send',{document_id:doc.id,destination:picker.value});status.textContent='Shared '+caption(doc)+'.';
-   }));
+  if(!mechanicTryoutMode){
+   const emailLabel='Email '+labels[doc.kind].toLowerCase();
+   actions.append(action(emailLabel,()=>mechanicEmail.open({
+    label:emailLabel,email:doc.data.email,subject:title,
+    body:'Please see the attached '+labels[doc.kind].toLowerCase()+'.',file:pdf,
+   })));
+   const destinations=await delivery('destinations');
+   if(destinations.length){
+    const picker=el('select');picker.setAttribute('aria-label','Linked recipient');picker.innerHTML=options(destinations,'Select linked profile');
+    actions.append(picker,action('Send to linked profile',async()=>{
+     if(!picker.value)throw Error('Choose a linked profile.');
+     await delivery('send',{document_id:doc.id,destination:picker.value});status.textContent='Shared '+caption(doc)+'.';
+    }));
+   }
   }
   if(order?.data.inspection?.inspector){
    const inspection=el('details');
@@ -659,7 +667,7 @@ const mechanicWorkspace = (() => {
   }else{
    card.append(action('Edit work order',()=>card.replaceWith(orderEditor(doc))));
    card.append(action('Generate Invoice',()=>generateInvoice(doc,card)));
-   card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
+   if(!mechanicTryoutMode)card.append(action('Upload work order receipt',()=>openTab('Records',doc)));
   }
   body.append(card);
  }
@@ -742,8 +750,8 @@ const mechanicWorkspace = (() => {
    }
   }
   search.addEventListener('input',()=>{invoiceSearch=search.value;paint()});
-  const tools=row();tools.append(action('Edit invoice template',()=>openTab('Invoice Template')),
-   action('Annual DOT inspection history',()=>annualDotInspections.openMechanic()));
+  const tools=row();tools.append(action('Edit invoice template',()=>openTab('Invoice Template')));
+  if(!mechanicTryoutMode)tools.append(action('Annual DOT inspection history',()=>annualDotInspections.openMechanic()));
   body.append(tools,summary,searchField);
   if(selected){
    const latest=saved.find(invoice=>invoice.id===selected.id);
@@ -974,6 +982,7 @@ const mechanicWorkspace = (() => {
  const renderers={'Work Orders':workOrders,Invoices:invoices,Records:records,Parts:()=>{},Assets:assets,Ledger:ledger,'Invoice Template':branding,'Shared Documents':inbox};
  async function openTab(tab, selected){
   if(!currentUser)return;
+  if(mechanicTryoutMode&&!['Work Orders','Invoices','Invoice Template'].includes(tab))return;
   const role=accountTypeFor(currentUser);
   if(tab!=='Shared Documents'&&role!=='mechanic')return;
   const v=++generation;page.dataset.section=tab;showPage(page.id);by('mechanicWorkspaceTitle').textContent=tab;
@@ -984,11 +993,11 @@ const mechanicWorkspace = (() => {
  function open(tab='Work Orders',selected){void run(()=>openTab(tab,selected))}
  function reset(){generation++;invoiceSearch='';mechanicEmail.close();body.replaceChildren();status.textContent=''}
  async function invoiceForWorkOrder(orderId){
-  return result(await supabaseClient.from(table).select('id,kind,serial,data').eq('kind','invoice')
-   .eq('data->>work_order_id',orderId).maybeSingle());
+  return result(await recordsQuery('invoice').eq('data->>work_order_id',orderId).maybeSingle());
  }
  async function updateInvoice(existing,data){
   const values={...data,revision:crypto.randomUUID()};
+  if(mechanicTryoutMode)return mechanicTryout.save('invoice',values,existing.id);
   const query=supabaseClient.from(table).update({data:values}).eq('id',existing.id).eq('kind','invoice');
   if(existing.data.revision)query.eq('data->>revision',existing.data.revision);
   else query.is('data->>revision',null);

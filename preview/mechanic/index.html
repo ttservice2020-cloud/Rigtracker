@@ -622,6 +622,16 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <button class="outline no-print" id="splitSectionsToggle" type="button" aria-expanded="false" aria-controls="fleetAdminTop employeeTop ownerOpTop">Sections</button>
  <div class="top-actions"><span id="accountLabel">Owner Op</span><span class="hidden" id="officeEmployeeIdentity"></span><div class="office-clock-widget hidden" id="officeClockWidget"><span id="officeClockStatus">Not clocked in</span><button type="button" class="outline" id="officeClockToggle">Start</button></div><button class="outline hidden no-print" id="siteSplitButton" type="button" aria-pressed="false" aria-controls="siteSplitCompanion">Split View</button><button type="button" id="accountSettingsButton" aria-haspopup="dialog" aria-controls="accountSettingsDialog" onclick="openAccountSettings()">Account Settings</button><button type="button" id="accountSignOutButton" onclick="signOut({remindClock:true})">Sign Out</button></div>
 </header>
+<div class="hidden no-print" id="mechanicTryoutTop">
+ <p class="preview-environment-label">Sample data only. Changes reset when you reload.</p>
+ <nav class="fleet-admin-nav" aria-label="Mechanic demo">
+  <div class="fleet-admin-nav-row">
+   <button type="button" id="demoWorkOrders" onclick="mechanicWorkspace.open('Work Orders')">Work Orders</button>
+   <button type="button" id="demoInvoices" onclick="mechanicWorkspace.open('Invoices')">Invoices</button>
+   <a class="outline" href="./demo/">All demos</a>
+  </div>
+ </nav>
+</div>
 <div class="hidden no-print" id="fleetAdminTop">
  <section class="fleet-dashboard-overview hidden" id="fleetDashboard" aria-labelledby="fleetDashboardTitle">
   <h1 id="fleetDashboardTitle">Fleet Admin Dashboard</h1>
@@ -2808,7 +2818,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./preview/mechanic/report-pdf.js?v=invoice-visibility-1"></script>
 <script src="./preview/mechanic/mechanic-email.js?v=attachment-1"></script>
-<script src="./preview/mechanic/mechanic-workspace.js?v=work-order-flow-1"></script>
+<script src="./preview/mechanic/mechanic-workspace.js?v=tryout-1"></script>
 <script src="./preview/mechanic/mechanic-invoices.js?v=work-order-flow-1"></script>
 <script src="./payroll-tax-preview.js?v=former-employee-1"></script>
 <script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
@@ -2843,8 +2853,10 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./fleet-office-communications.js?v=realtime-1"></script>
 <script src="./message-realtime.js?v=site-split-2"></script>
 <script src="./account-sign-in.js?v=1"></script>
+<script src="./preview/mechanic/tryout-data.js?v=1"></script>
 <script>
 const usingPreview = previewLab.isFrame || Boolean(siteSplitView.context?.preview);
+const mechanicTryoutMode = !usingPreview && !siteSplitView.isPane && new URLSearchParams(location.search).get('tryout') === '1';
 const previewConnection = previewLab.isFrame && window.supabase ? previewLab.connectPreview(window.supabase) : null;
 const supabaseClient = siteSplitView.isPane ? (usingPreview ? siteSplitView.context?.client : null) : previewConnection?.client;
 let currentUser = null;
@@ -2873,6 +2885,13 @@ function showPage(id){
  if(id!=='settlementPage' && editingSettlement)resetSettlementForm();
  document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
  const page=document.getElementById(id);if(page)page.classList.add('active');
+ if(mechanicTryoutMode){
+  const tab=page?.dataset.section;
+  document.getElementById('demoWorkOrders').setAttribute('aria-current',tab==='Work Orders'?'page':'false');
+  document.getElementById('demoInvoices').setAttribute('aria-current',id==='mechanicInvoicePage'||['Invoices','Invoice Template'].includes(tab)?'page':'false');
+  window.scrollTo(0,0);
+  return;
+ }
  document.getElementById('accountSettingsButton').disabled=id==='rigTrackerPasswordPage';
  closeFleetAdminMenus();
  syncFleetAdminNav(id);
@@ -4022,6 +4041,18 @@ document.addEventListener('visibilitychange',()=>{
 });
 document.getElementById('settleGross').addEventListener('input',calculateSettlement);
 async function startApp(){
+ if(mechanicTryoutMode){
+  document.title='Mechanic demo · RigTracker Pro';
+  currentUser={id:'mechanic-tryout',app_metadata:{account_type:'mechanic'}};
+  mechanicTryout.seed(todayForZone(preferredZone));
+  document.getElementById('accountLabel').textContent='Mechanic demo';
+  for(const id of ['authScreen','accountSettingsButton','accountSignOutButton','mechanicWorkspaceBack','mechanicInvoiceEmailButton']){
+   document.getElementById(id).classList.add('hidden');
+  }
+  for(const id of ['appHeader','appScreen','mechanicTryoutTop'])document.getElementById(id).classList.remove('hidden');
+  mechanicWorkspace.open('Work Orders');
+  return;
+ }
  if(!usingPreview){window.location.replace(document.baseURI);return}
  setupYears();
  renderDeductionInputs();
