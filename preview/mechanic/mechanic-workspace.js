@@ -835,6 +835,7 @@ const mechanicWorkspace = (() => {
    return {tax_rules:readTaxRules(),name:fields.name.value.trim(),contact:fields.contact.value.trim(),logo:fields.remove_logo.checked?'':logo,template:{
     invoice_title:fields.invoice_title.value.trim(),order_title:fields.order_title.value.trim(),estimate_title:fields.estimate_title.value.trim(),
     footer:fields.footer.value.trim(),show_truck:fields.show_truck.checked,show_description:fields.show_description.checked,
+    hidden_invoice_fields:visibility.hiddenFields(),
    }};
   }
   const f=form('<h2>Header and layout</h2>'+input('name','Business name','text',d.name||'',false,'maxlength="150"')+
@@ -847,10 +848,11 @@ const mechanicWorkspace = (() => {
    input('order_title','Work order title','text',template.order_title||'',false,'maxlength="60" placeholder="Work Order"')+
    input('estimate_title','Estimate title','text',template.estimate_title||'',false,'maxlength="60" placeholder="Estimate"')+'</div>'+
    notes('footer','Footer note',template.footer)+
+   '<fieldset class="mechanic-invoice-visibility" data-invoice-visibility><legend>Show on customer invoices by default</legend></fieldset>'+
    '<label class="field"><span><input name="show_truck" type="checkbox" '+(template.show_truck===false?'':'checked')+'> Show truck details on work orders and estimates</span></label>'+
    '<label class="field"><span><input name="show_description" type="checkbox" '+(template.show_description===false?'':'checked')+'> Show work description on work orders and estimates</span></label>'+
    '<fieldset class="mechanic-tax-settings"><legend>Tax Settings</legend>'+
-   '<p class="muted">Enter the rates your shop charges. Each rate applies to the charges you select.</p>'+
+   '<p class="muted">Set the rates and taxable charges for your shop. These defaults apply to new work orders and estimates. Your shop is responsible for choosing and collecting the applicable taxes.</p>'+
    '<div data-tax-rules></div><button type="button" class="outline" data-add-tax>Add tax rate</button></fieldset>'+
    select('preview_type','Preview document',kinds,'Invoice'),'Save template',async f=>{
     if([...taxRules.children].some(rule=>!rule.querySelector('[data-tax-category]:checked')))
@@ -860,6 +862,8 @@ const mechanicWorkspace = (() => {
    });
   const toolbar=row();toolbar.append(action('Back to Invoices',()=>openTab('Invoices')));
   const preview=panel(), sample=el('div'), logoStatus=f.querySelector('[data-logo-status]');
+  const visibility=mechanicInvoices.invoiceVisibility(f);
+  visibility.setHiddenFields(template.hidden_invoice_fields);
   const taxRules=f.querySelector('[data-tax-rules]'),addTax=f.querySelector('[data-add-tax]');
   function readTaxRules(){
    return [...taxRules.children].flatMap(rule=>{
@@ -900,6 +904,7 @@ const mechanicWorkspace = (() => {
     parts:[{name:'Engine air filter',number:'AF-101',quantity:2,price:3200}],labor:{mode:'By job',rate:8500}};
    const invoice={number:'INV-000001',business,customer:order.company,email:order.email,issued,due:due.toISOString().slice(0,10),
     work_order_number:'WO-000001',notes:order.description,work_details:invoiceWorkDetails(order),
+    hidden_invoice_fields:visibility.hiddenFields(),
     lines:[{kind:'part',description:'Engine air filter · Part #AF-101',quantity:2,rate:3200,total:6400},
      {kind:'labor',description:'Labor',quantity:1,rate:8500,total:8500}]};
    invoice.lines.push(...taxLines(invoice.lines,order.tax_rules));

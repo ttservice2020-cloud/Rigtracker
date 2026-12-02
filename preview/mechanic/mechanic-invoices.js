@@ -165,7 +165,7 @@ const mechanicInvoices = (() => {
     const {method, fleet, email, business} = deliveryForm.elements;
     deliveryTitle.textContent = isEstimate ? 'Send as estimate' : 'Finish as invoice';
     deliveryVisibility.group.classList.toggle('hidden',isEstimate);
-    deliveryVisibility.group.disabled=isEstimate;
+    deliveryVisibility.group.disabled=true;
     deliveryVisibility.setHiddenFields();
     method.querySelector('[value=email]').textContent = 'Email ' + kind;
     method.querySelector('[value=fleet]').textContent = 'Send ' + kind + ' to fleet';
@@ -188,10 +188,8 @@ const mechanicInvoices = (() => {
       if (!sameSubmission(request)) return;
       request.branding = branding;
       request.invoice = saved;
-      if(saved){
-        deliveryVisibility.setHiddenFields(saved.data.hidden_invoice_fields);
-        deliveryVisibility.group.disabled=true;
-      }
+      deliveryVisibility.setHiddenFields(saved ? saved.data.hidden_invoice_fields : branding.template?.hidden_invoice_fields);
+      deliveryVisibility.group.disabled=isEstimate||Boolean(saved);
       business.value = saved?.data.business || branding.name || '';
       business.readOnly = Boolean(saved);
       method.querySelector('[value=fleet]').disabled = !fleets.length;
@@ -300,7 +298,7 @@ const mechanicInvoices = (() => {
     const saved = record?.data;
     const fields = saved || fromWorkOrder(order,number,branding.name || '');
     sourceOrder = { id: order.id, number, onBack, record, branding, workDetails, taxRules:fields.tax_rules || [] };
-    reviewVisibility.setHiddenFields(fields.hidden_invoice_fields);
+    reviewVisibility.setHiddenFields(saved ? saved.hidden_invoice_fields : branding.template?.hidden_invoice_fields);
     form.elements.number.readOnly = !saved || /^INV-[0-9]{9}$/.test(saved.number);
     form.elements.number.required = !form.elements.number.readOnly;
     for (const name of ['business','number','customer','email','issued','due','notes']) {
@@ -402,5 +400,5 @@ const mechanicInvoices = (() => {
     if (invoice?.file) void mechanicEmail.open({ label:'Email invoice', ...invoice });
   });
 
-  return { openFromWorkOrder, submitWorkOrder, sendEstimate, reset };
+  return { openFromWorkOrder, submitWorkOrder, sendEstimate, reset, invoiceVisibility };
 })();
