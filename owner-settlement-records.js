@@ -37,41 +37,56 @@ const ownerSettlementRecords = (() => {
     return 'Other settlement charges';
   }
 
-  function taxTotals(manualRows, savedRows, year, manualItems) {
-    const totals = { gross: 0, expenses: 0, net: 0, reserve: 0, credits: 0,
+  function quarterIndex(date, year) {
+    if (date?.slice(0, 4) !== year) return -1;
+    const month = Number(date.slice(5, 7));
+    return month >= 1 && month <= 12 ? Math.floor((month - 1) / 3) : -1;
+  }
+
+  function emptyTotals() {
+    return { gross: 0, expenses: 0, net: 0, reserve: 0, credits: 0,
       imported: 0, duplicates: 0, conflicts: 0, expensesByName: new Map() };
+  }
+
+  function taxTotals(manualRows, savedRows, year, manualItems) {
+    const totals = emptyTotals();
+    const quarters = Array.from({length:4}, emptyTotals);
     const included = [];
-    const addExpense = (name, value) => {
-      totals.expenses += value;
-      totals.expensesByName.set(name, (totals.expensesByName.get(name) ?? 0) + value);
+    const add = (quarter, key, value) => {
+      totals[key] += value;
+      quarter[key] += value;
+    };
+    const addExpense = (quarter, name, value) => {
+      add(quarter, 'expenses', value);
+      for (const group of [totals, quarter]) {
+        group.expensesByName.set(name, (group.expensesByName.get(name) ?? 0) + value);
+      }
     };
 
     for (const { data } of savedRows) {
       if (data.issues?.length || !Number.isSafeInteger(data.summary.net) || data.summary.net !== data.summary.printedNet) continue;
-      const inTaxYear = data.payDate?.slice(0, 4) === year;
+      const quarter = quarters[quarterIndex(data.payDate, year)];
       const previous = included.find(record => sameStatement(record, data));
       if (previous) {
-        if (inTaxYear) {
-          if (sameAmounts(previous, data)) totals.duplicates++;
-          else totals.conflicts++;
-        }
+        if (quarter) add(quarter, sameAmounts(previous, data) ? 'duplicates' : 'conflicts', 1);
         continue;
       }
       included.push(data);
-      if (!inTaxYear) continue;
-      totals.imported++;
-      totals.gross += data.summary.gross;
-      totals.net += data.summary.net;
+      if (!quarter) continue;
+      add(quarter, 'imported', 1);
+      add(quarter, 'gross', data.summary.gross);
+      add(quarter, 'net', data.summary.net);
       for (const charge of data.charges) {
-        if (/\bRepair Reserve\b/i.test(charge.description)) totals.reserve -= charge.amount;
-        else if (charge.amount > 0) totals.credits += charge.amount;
-        else if (charge.amount < 0) addExpense(expenseCategory(charge.description), -charge.amount);
+        if (/\bRepair Reserve\b/i.test(charge.description)) add(quarter, 'reserve', -charge.amount);
+        else if (charge.amount > 0) add(quarter, 'credits', charge.amount);
+        else if (charge.amount < 0) addExpense(quarter, expenseCategory(charge.description), -charge.amount);
       }
     }
 
     const matchedManually = new Set();
     for (const row of manualRows) {
-      if (row.date?.slice(0, 4) !== year) continue;
+      const quarter = quarters[quarterIndex(row.date, year)];
+      if (!quarter) continue;
       const gross = cents(row.gross);
       const deductions = cents(row.deductions);
       const net = row.net == null ? gross - deductions : cents(row.net);
@@ -83,25 +98,24 @@ const ownerSettlementRecords = (() => {
         (row.date === data.payDate || row.date === data.periodEnd) && sameMoney(data));
       if (match) {
         matchedManually.add(match);
-        if (sameMoney(match)) totals.duplicates++;
-        else totals.conflicts++;
+        add(quarter, sameMoney(match) ? 'duplicates' : 'conflicts', 1);
         continue;
       }
 
-      totals.gross += gross;
-      totals.net += net;
+      add(quarter, 'gross', gross);
+      add(quarter, 'net', net);
       let itemized = 0;
       for (const item of manualItems(row)) {
         const name = String(item?.name ?? '').trim() || 'Other';
         const amount = cents(item?.amount);
         itemized += amount;
-        if (/\bRepair Reserve\b/i.test(name)) totals.reserve += amount;
-        else if (amount) addExpense(name, amount);
+        if (/\bRepair Reserve\b/i.test(name)) add(quarter, 'reserve', amount);
+        else if (amount) addExpense(quarter, name, amount);
       }
-      if (deductions !== itemized) addExpense('Other recorded expenses', deductions - itemized);
+      if (deductions !== itemized) addExpense(quarter, 'Other recorded expenses', deductions - itemized);
     }
-    return totals;
+    return { ...totals, quarters };
   }
 
-  return { sameStatement, sameAmounts, expenseCategory, taxTotals };
+  return { sameStatement, sameAmounts, expenseCategory, taxTotals, quarterIndex };
 })();

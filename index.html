@@ -199,6 +199,8 @@ main:has(> #appScreen.site-split){max-width:none;padding-inline:clamp(8px,1vw,20
 .inline-link{color:var(--accent-hover);background:none;border:0;text-decoration:underline;font-size:inherit}
 .tag{background:#444;color:#ddd;border-radius:22px;padding:7px 14px;font-size:14px}
 .summary-row{display:grid;grid-template-columns:1.6fr 1fr;gap:18px}
+.tax-period-controls{display:flex;flex-wrap:wrap;gap:8px}
+#taxQuarterlyBreakdown{margin-bottom:16px}
 .expense-table{width:100%;min-width:0}
 .expense-table th:first-child,.expense-table td:first-child{width:75%}
 .tax-stats{grid-template-columns:repeat(3,1fr);margin:0 0 14px}
@@ -891,13 +893,30 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  </section>
 
  <section id="taxPage" class="page">
-  <div class="page-head"><div><button class="back" onclick="showPage('dashboardPage')">← Driver Dashboard</button><h1>Tax Summary</h1><p style="margin:0">Your records, ready for tax time.</p></div><div><select class="year-select" id="taxYear" aria-label="Tax summary year"></select><div style="text-align:right;margin-top:8px"><span class="tag">Record data</span></div></div></div>
+  <div class="page-head"><div><button class="back" onclick="showPage('dashboardPage')">← Driver Dashboard</button><h1>Tax Summary</h1><p style="margin:0">Your records, ready for tax time.</p></div><div class="tax-period-controls no-print">
+    <select class="year-select" id="taxYear" aria-label="Tax summary year"></select>
+    <select class="year-select" id="taxQuarter" aria-label="Tax summary period" onchange="renderTax()">
+     <option value="">Full year</option>
+     <option value="1">Q1 · Jan–Mar</option>
+     <option value="2">Q2 · Apr–Jun</option>
+     <option value="3">Q3 · Jul–Sep</option>
+     <option value="4">Q4 · Oct–Dec</option>
+    </select>
+   </div></div>
+  <p id="taxReportPeriod"></p>
   <div class="grid stats tax-stats">
    <div class="card stat"><div class="stat-label">Total Gross</div><div class="stat-value" id="taxGross">$0.00</div></div>
-   <div class="card stat"><div class="stat-label">Total Recorded Expenses</div><div class="stat-value" id="taxExpenses">$0.00</div></div>
+   <div class="card stat"><div class="stat-label">Recorded Settlement Expenses</div><div class="stat-value" id="taxExpenses">$0.00</div></div>
    <div class="card stat"><div class="stat-label">Net Settlement Payout</div><div class="stat-value" id="taxNetPayout">$0.00</div></div>
   </div>
   <p id="taxSpreadsheetSource" class="muted hidden" role="status"></p>
+  <section class="panel" id="taxQuarterlyBreakdown" aria-labelledby="taxQuarterlyTitle">
+   <h2 id="taxQuarterlyTitle">Quarterly Breakdown</h2>
+   <div class="table-shell"><table>
+    <thead><tr><th scope="col">Quarter</th><th scope="col">Gross earnings</th><th scope="col">Settlement expenses</th><th scope="col">Net settlement payouts</th><th scope="col">Per diem nights</th></tr></thead>
+    <tbody id="taxQuarterRows"></tbody>
+   </table></div>
+  </section>
   <div class="summary-row">
    <div class="panel accent-edge" style="padding:0;overflow:hidden">
     <h2 style="padding:15px 18px;margin:0">Expense Breakdown</h2>
@@ -913,7 +932,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <div class="tax-callout"><h2>Tax Packet</h2><div>Settlements • Expense breakdown • Per diem log • Receipts list</div></div>
    </div>
   </div>
-  <div class="tax-actions no-print"><button onclick="window.print()">Print Tax Packet</button><button type="button" onclick="reportPdf.save(document.getElementById('taxPage'), 'Tax Summary ' + selectedYear, this)">Save PDF</button><button onclick="showToast('Tax professional sharing is not available yet.')">Share with Tax Professional</button></div>
+  <div class="tax-actions no-print"><button onclick="window.print()">Print Tax Packet</button><button type="button" onclick="reportPdf.save(document.getElementById('taxPage'), 'Tax Summary ' + taxReportPeriod(), this)">Save PDF</button><button type="button" onclick="downloadTaxSummary()">Download CSV</button><button onclick="showToast('Tax professional sharing is not available yet.')">Share with Tax Professional</button></div>
   <section class="panel accent-edge no-print" id="ownerTaxDocuments" aria-label="My Tax Documents"></section>
   <footer>Record keeping only. No tax estimates.</footer>
  </section>
@@ -2835,7 +2854,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=salary-stubs-1"></script>
 <script src="./owner-escrow.js?v=1"></script>
-<script src="./owner-settlement-records.js?v=owner-deductions-1"></script>
+<script src="./owner-settlement-records.js?v=quarterly-1"></script>
 <script src="./owner-settlement-import.js?v=preview-1"></script>
 <script src="./owner-op-tools.js?v=1"></script>
 <script src="./fleet-office-communications.js?v=realtime-1"></script>
@@ -3531,10 +3550,55 @@ function downloadPerDiem(){
  const lines=[heads.map(csvEscape).join(',')];list.forEach(s=>lines.push([s.date,s.location,s.description,s.sleeper_start_date,s.sleeper_start_time,s.sleeper_end_date,s.sleeper_end_time,s.time_zone,s.attachment_path].map(csvEscape).join(',')));
  downloadFile('RigTracker-Per-Diem-'+selectedYear+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8')
 }
-function renderTax(){
+function taxReportPeriod(){
+ const quarter=document.getElementById('taxQuarter').value;
+ return quarter?selectedYear+' Q'+quarter:selectedYear+' Full Year';
+}
+function taxReport(){
  const {saved,state}=ownerSettlementImport.taxRecords();
- const totals=ownerSettlementRecords.taxTotals(settlements,saved,selectedYear,normalizedItems);
- const nights=rowsForYear(stays,'date').length;
+ const year=ownerSettlementRecords.taxTotals(settlements,saved,selectedYear,normalizedItems);
+ const quarter=document.getElementById('taxQuarter').value;
+ const nightsByQuarter=[0,0,0,0];
+ for(const stay of stays){
+  const index=ownerSettlementRecords.quarterIndex(stay.date,selectedYear);
+  if(index>=0)nightsByQuarter[index]++;
+ }
+ const totals=quarter?year.quarters[Number(quarter)-1]:year;
+ const nights=quarter?nightsByQuarter[Number(quarter)-1]:nightsByQuarter.reduce((sum,count)=>sum+count,0);
+ return {totals,nights,quarters:year.quarters,nightsByQuarter,quarter,state};
+}
+function taxExpenseEntries(totals){
+ return [...totals.expensesByName].filter(([,amount])=>amount!==0);
+}
+function downloadTaxSummary(){
+ const {totals,nights,state,quarter,quarters,nightsByQuarter}=taxReport();
+ if(state==='loading'){showToast('Wait for the saved settlement spreadsheets to finish loading.');return}
+ const dollars=amount=>(amount/100).toFixed(2);
+ const rows=[
+  ['Period',taxReportPeriod()],
+  ['Gross earnings',dollars(totals.gross)],['Recorded settlement expenses',dollars(totals.expenses)],
+  ['Net settlement payouts',dollars(totals.net)],['Repair reserve activity',dollars(totals.reserve)],
+  ['Settlement credits',dollars(totals.credits)],['Per diem nights',nights],
+ ];
+ if(state==='error')rows.push(['Source','Saved settlement spreadsheets could not be loaded. Totals cover manual entries.']);
+ rows.push([],['Expense category','Amount'],...taxExpenseEntries(totals).map(([name,amount])=>[
+  /^\s*[=+@-]/.test(name)?"'"+name:name,dollars(amount)
+ ]));
+ if(!quarter){
+  rows.push([],['Quarter','Gross earnings','Settlement expenses','Net settlement payouts','Per diem nights'],
+   ...quarters.map((amounts,index)=>['Q'+(index+1),dollars(amounts.gross),dollars(amounts.expenses),dollars(amounts.net),nightsByQuarter[index]]));
+ }
+ const csv=rows.map(row=>row.map(csvEscape).join(',')).join('\r\n');
+ downloadFile('RigTracker-Tax-Summary-'+taxReportPeriod().replaceAll(' ','-')+'.csv','\ufeff'+csv,'text/csv;charset=utf-8');
+}
+function renderTax(){
+ const {totals,nights,quarters,nightsByQuarter,quarter,state}=taxReport();
+ document.getElementById('taxReportPeriod').textContent=taxReportPeriod();
+ document.getElementById('taxQuarterlyBreakdown').classList.toggle('hidden',Boolean(quarter));
+ document.getElementById('taxQuarterRows').innerHTML=quarters.map((amounts,index)=>
+  '<tr><th scope="row">Q'+(index+1)+'</th><td>'+money(amounts.gross/100)+'</td><td>'+money(amounts.expenses/100)+
+  '</td><td>'+money(amounts.net/100)+'</td><td>'+nightsByQuarter[index]+'</td></tr>'
+ ).join('');
  const source=document.getElementById('taxSpreadsheetSource');
  const messages=[];
  if(state==='loading')messages.push('Loading saved settlement spreadsheets…');
@@ -3547,14 +3611,14 @@ function renderTax(){
  document.getElementById('taxGross').textContent=money(totals.gross/100);
  document.getElementById('taxExpenses').textContent=money(totals.expenses/100);
  document.getElementById('taxNetPayout').textContent=money(totals.net/100);
- document.getElementById('taxNightsText').textContent=nights+' nights recorded';
+ document.getElementById('taxNightsText').textContent=nights+(nights===1?' night recorded':' nights recorded');
  document.getElementById('taxSettlementAdjustments').classList.toggle('hidden',!totals.reserve&&!totals.credits);
  document.getElementById('taxRepairReserveRow').classList.toggle('hidden',!totals.reserve);
  document.getElementById('taxRepairReserve').textContent=money(totals.reserve/100);
  document.getElementById('taxSettlementCreditsRow').classList.toggle('hidden',!totals.credits);
  document.getElementById('taxSettlementCredits').textContent=money(totals.credits/100);
- const entries=[...totals.expensesByName].filter(([,amount])=>amount!==0);
- document.getElementById('taxExpenseRows').innerHTML=entries.length?entries.map((entry,i)=>'<tr class="'+(i%2?'expense-alt':'')+'"><td>'+escapeHtml(entry[0])+'</td><td style="text-align:right"><span class="amount-box">'+money(entry[1]/100)+'</span></td></tr>').join(''):'<tr><td colspan="2" style="text-align:center;padding:25px">No recorded expenses for '+escapeHtml(selectedYear)+'.</td></tr>';
+ const entries=taxExpenseEntries(totals);
+ document.getElementById('taxExpenseRows').innerHTML=entries.length?entries.map((entry,i)=>'<tr class="'+(i%2?'expense-alt':'')+'"><td>'+escapeHtml(entry[0])+'</td><td style="text-align:right"><span class="amount-box">'+money(entry[1]/100)+'</span></td></tr>').join(''):'<tr><td colspan="2" style="text-align:center;padding:25px">No recorded expenses for '+escapeHtml(taxReportPeriod())+'.</td></tr>';
 }
 function currentTimeParts(zone){
  const now=new Date();const parts=new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);
