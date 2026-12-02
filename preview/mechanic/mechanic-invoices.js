@@ -74,13 +74,14 @@ const mechanicInvoices = (() => {
   }
 
   function invoiceLines() {
-    return [...items.children].map(row => {
+    const lines = [...items.children].map(row => {
       const description = row.querySelector('[name=description]').value.trim();
       const quantity = Number(row.querySelector('[name=quantity]').value);
       const rate = Math.round(Number(row.querySelector('[name=rate]').value) * 100);
       const kind = row.dataset.kind || mechanicWorkspace.invoiceLineKind({description});
       return { description, kind, quantity, rate, total:mechanicWorkspace.lineTotal(quantity,rate) };
     });
+    return [...lines,...mechanicWorkspace.taxLines(lines,sourceOrder?.taxRules)];
   }
 
   function formattedTotal(lines) {
@@ -124,8 +125,10 @@ const mechanicInvoices = (() => {
       business, customer:order.data.company, email:email || '',
       issued:todayForZone('America/New_York'), notes:order.data.description, work_order_id:order.id, work_order_number:number,
       work_details:mechanicWorkspace.invoiceWorkDetails(order.data),
+      tax_rules:order.data.tax_exempt ? [] : order.data.tax_rules || [],
     };
     data.lines = workOrderLines(order.data).map(line => ({...line,total:mechanicWorkspace.lineTotal(line.quantity,line.rate)}));
+    data.lines.push(...mechanicWorkspace.taxLines(data.lines,data.tax_rules));
     return data;
   }
 
@@ -294,9 +297,9 @@ const mechanicInvoices = (() => {
     }
     form.reset();
     const workDetails = record?.data.work_details ?? mechanicWorkspace.invoiceWorkDetails(order.data);
-    sourceOrder = { id: order.id, number, onBack, record, branding, workDetails };
     const saved = record?.data;
     const fields = saved || fromWorkOrder(order,number,branding.name || '');
+    sourceOrder = { id: order.id, number, onBack, record, branding, workDetails, taxRules:fields.tax_rules || [] };
     reviewVisibility.setHiddenFields(fields.hidden_invoice_fields);
     form.elements.number.readOnly = !saved || /^INV-[0-9]{9}$/.test(saved.number);
     form.elements.number.required = !form.elements.number.readOnly;
@@ -306,7 +309,7 @@ const mechanicInvoices = (() => {
       field.value = field.maxLength > 0 ? value.slice(0, field.maxLength) : value;
     }
     items.replaceChildren();
-    const lines = fields.lines;
+    const lines = fields.lines.filter(line => mechanicWorkspace.invoiceLineKind(line) !== 'tax');
     for (const line of lines.length ? lines : [{}]) appendLine(line);
     refreshLines();
     backButton.textContent = '← Back to Work Order';
@@ -346,7 +349,7 @@ const mechanicInvoices = (() => {
     clearPreview();
     const fields = Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
     Object.assign(fields,{work_order_id:source.id,work_order_number:source.number,work_details:source.workDetails,
-      hidden_invoice_fields:reviewVisibility.hiddenFields()});
+      hidden_invoice_fields:reviewVisibility.hiddenFields(),tax_rules:source.taxRules});
     const lines = invoiceLines();
     if (!fields.business || !fields.customer || lines.some(line=>!line.description)) {
       status.textContent = 'Enter a business name, customer name, and description for each line.';

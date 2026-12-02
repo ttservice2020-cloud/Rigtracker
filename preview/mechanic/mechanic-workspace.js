@@ -12,6 +12,8 @@ const mechanicWorkspace = (() => {
  const orderTruckFields=[['make','Truck make'],['model','Truck model'],
   ['year','Year','number'],['vin','VIN'],['plate','Plate'],['mileage','Mileage','number']];
  const orderFields=[...orderCustomerFields,...orderPhoneFields,...orderTruckFields];
+ const taxCategories={part:'Parts',labor:'Labor',service:'Shop service'};
+ const maxTaxRules=12;
  const maxPartPrice=999999900;
  const maxParts=50;
  let activeTab, generation=0, invoiceSearch='';
@@ -182,11 +184,14 @@ const mechanicWorkspace = (() => {
   });
   if(!parts.length)sheet.append(el('p','No parts charged.'));
   if(d.notes&&!hidden.has('job_description')){sheet.append(el('h4','Job description'),el('p',d.notes))}
-  for(const charge of charges){
+  const taxes=charges.filter(line=>invoiceLineKind(line)==='tax');
+  for(const charge of charges.filter(line=>invoiceLineKind(line)!=='tax')){
    const label=charge.description+(charge.quantity===1?'':' ('+charge.quantity+' × '+cash(charge.rate)+')');
    valueLine(sheet,label,cash(charge.total));
   }
   const sum=rows=>rows.reduce((total,line)=>total+(Number(line.total)||0),0);
+  if(taxes.length)valueLine(sheet,'Subtotal',cash(sum(lines)-sum(taxes)));
+  for(const tax of taxes)valueLine(sheet,tax.description,cash(tax.total));
   sheet.append(el('hr'));
   detailsRow([
    ['Parts Total',cash(sum(parts))],
@@ -222,7 +227,9 @@ const mechanicWorkspace = (() => {
    for(const [key,label] of [['date','Date'],['inspector','Inspector'],['location','Location'],['defects','Defects'],['signature','Signature']])valueLine(v,label,d.inspection[key]);
    addTable(v,['Component','Result'],(d.inspection.checks||[]).map(c=>[c.label,c.result]));
   }
-  const totals=orderAmounts(parts,labor,shopService);
+  const totals=orderAmounts(parts,labor,shopService,d.tax_exempt?[]:d.tax_rules);
+  if(totals.taxes.length)valueLine(v,'Subtotal',cash(totals.subtotal));
+  for(const tax of totals.taxes)valueLine(v,tax.description,cash(tax.total));
   const summary=addTable(v,['Parts '+cash(totals.parts),'Labor '+cash(totals.labor),'Gross '+cash(totals.gross)],[]);
   summary.className='mechanic-document-totals';
   summary.setAttribute('aria-label','Customer totals');
@@ -235,10 +242,26 @@ const mechanicWorkspace = (() => {
   const whole=Math.trunc(hundredths/100);
   return whole*cents+Math.round((hundredths-whole*100)*cents/100);
  }
- function orderAmounts(parts,labor,shopService){
+ function taxLines(lines,rules){
+  const bases={part:0,labor:0,service:0};
+  for(const line of lines){
+   const kind=invoiceLineKind(line);
+   if(Object.hasOwn(bases,kind))bases[kind]+=line.total;
+  }
+  return (rules||[]).flatMap(({name,rate,categories})=>{
+   const base=categories.reduce((sum,category)=>sum+bases[category],0);
+   if(!Number.isSafeInteger(base)||base<=0)return [];
+   // Rates are stored in ten-thousandths of a percentage point.
+   const total=Number((BigInt(base)*BigInt(rate)+500000n)/1000000n);
+   return total>0?[{kind:'tax',description:name+' ('+rate/10000+'%)',quantity:1,rate:total,total}]:[];
+  });
+ }
+ function orderAmounts(parts,labor,shopService,rules){
   const partsCost=parts.reduce((sum,part)=>sum+lineTotal(part.quantity??1,part.price),0);
   const laborCost=lineTotal(labor.mode==='By time'?labor.hours:1,labor.rate);
-  return {parts:partsCost,labor:laborCost,gross:partsCost+laborCost+shopService};
+  const subtotal=partsCost+laborCost+shopService;
+  const taxes=taxLines([{kind:'part',total:partsCost},{kind:'labor',total:laborCost},{kind:'service',total:shopService}],rules);
+  return {parts:partsCost,labor:laborCost,subtotal,taxes,gross:subtotal+taxes.reduce((sum,line)=>sum+line.total,0)};
  }
  function orderTotals(kind){
   const view=el('dl');view.className='dispatch-detail-facts';
@@ -248,8 +271,17 @@ const mechanicWorkspace = (() => {
    return amount;
   });
   amounts[0].setAttribute('aria-live','polite');
-  function update(parts,labor,shopService){
-   const totals=orderAmounts(parts,labor,shopService);
+  const taxSummary=el('div');
+  taxSummary.setAttribute('aria-live','polite');
+  view.append(taxSummary);
+  function update(parts,labor,shopService,rules){
+   const totals=orderAmounts(parts,labor,shopService,rules);
+   taxSummary.replaceChildren();
+   taxSummary.hidden=!totals.taxes.length;
+   if(totals.taxes.length){
+    taxSummary.append(el('dt','Subtotal'),el('dd',cash(totals.subtotal)));
+    for(const tax of totals.taxes)taxSummary.append(el('dt',tax.description),el('dd',cash(tax.total)));
+   }
    [totals.gross,totals.parts,totals.labor].forEach((value,i)=>{
     const formatted=cash(value);
     if(amounts[i].textContent!==formatted)amounts[i].textContent=formatted;
@@ -407,6 +439,7 @@ const mechanicWorkspace = (() => {
  }
  function orderEditor(kind, existing, template={}){
   const d=existing?.data||template, parts=el('div');let inspectFields;
+  const taxRules=d.tax_rules||[];
   let orderId=existing?.id;
   const useHistory=kind==='order'&&!existing&&!template.company;
   const pricing=d.internalPartPricing;
@@ -434,9 +467,15 @@ const mechanicWorkspace = (() => {
    select('mode','Labor type',['By job','By time'],d.labor?.mode||'By job')+
    input('hours','Hours','number',d.labor?.hours||'',false,'min=".01" max="99999" step=".01"')+
    input('rate','Labor price (USD)','number',d.labor?.rate==null?'':d.labor.rate/100,true,'min="0" max="9999999" step=".01"')+
-   '</div><div data-inspection></div>', kind==='order'?'Save draft':'Save estimate', async (f,submitter)=>{
+   '</div><div data-inspection></div>'+
+   (taxRules.length?'<label class="field"><span><input type="checkbox" name="tax_exempt" '+(d.tax_exempt?'checked':'')+'> Tax-exempt job</span></label>':''), kind==='order'?'Save draft':'Save estimate', async (f,submitter)=>{
     const values=data(f);
     values.unit_number=normalized(values.unit_number);
+    delete values.tax_exempt;
+    if(taxRules.length){
+     values.tax_rules=taxRules;
+     if(f.elements.tax_exempt.checked)values.tax_exempt=true;
+    }
     const shopService=cents(values.shop_service);
     if(shopService>0)values.shop_service=shopService;
     else delete values.shop_service;
@@ -473,7 +512,8 @@ const mechanicWorkspace = (() => {
    const pricedParts=partPrices(parts,f.elements.part_markup).parts;
    const labor={mode:f.elements.mode.value,hours:f.elements.hours.value,rate:cents(f.elements.rate.value)};
    const service=f.elements.shop_service;
-   totals.update(pricedParts,labor,service.validity.valid?cents(service.value):0);
+   totals.update(pricedParts,labor,service.validity.valid?cents(service.value):0,
+    f.elements.tax_exempt?.checked?[]:taxRules);
   };
   const count=f.elements.part_count, add=el('button','Add part');
   add.type='button';add.className='outline';
@@ -559,7 +599,12 @@ const mechanicWorkspace = (() => {
   const controls=row();controls.append(action('New '+labels[kind].toLowerCase(),()=>openTab(activeTab,{new:true})));
   for(const doc of docs)controls.append(action(number(doc),()=>openTab(activeTab,doc)));
   body.append(controls);
-  if(selected?.new||!docs.length){body.append(orderEditor(kind,null,selected?.template));return}
+  if(selected?.new||!docs.length){
+   const template=selected?.template;
+   const taxRules=template?.tax_rules??(await brand()).tax_rules??[];
+   if(v===generation&&user===currentUser)body.append(orderEditor(kind,null,{...template,tax_rules:taxRules}));
+   return;
+  }
   const doc=selected||docs[0], card=await documentPanel(doc);
   if(v!==generation||user!==currentUser)return;
   card.append(action('Edit '+labels[kind].toLowerCase(),()=>{const e=orderEditor(kind,doc);card.replaceWith(e)}));
@@ -768,7 +813,7 @@ const mechanicWorkspace = (() => {
   let logo=d.logo||'',logoRequest=0;
   function settings(f){
    const fields=f.elements;
-   return {name:fields.name.value.trim(),contact:fields.contact.value.trim(),logo:fields.remove_logo.checked?'':logo,template:{
+   return {tax_rules:readTaxRules(),name:fields.name.value.trim(),contact:fields.contact.value.trim(),logo:fields.remove_logo.checked?'':logo,template:{
     invoice_title:fields.invoice_title.value.trim(),order_title:fields.order_title.value.trim(),estimate_title:fields.estimate_title.value.trim(),
     footer:fields.footer.value.trim(),show_truck:fields.show_truck.checked,show_description:fields.show_description.checked,
    }};
@@ -785,12 +830,45 @@ const mechanicWorkspace = (() => {
    notes('footer','Footer note',template.footer)+
    '<label class="field"><span><input name="show_truck" type="checkbox" '+(template.show_truck===false?'':'checked')+'> Show truck details on work orders and estimates</span></label>'+
    '<label class="field"><span><input name="show_description" type="checkbox" '+(template.show_description===false?'':'checked')+'> Show work description on work orders and estimates</span></label>'+
+   '<fieldset class="mechanic-tax-settings"><legend>Tax Settings</legend>'+
+   '<p class="muted">Enter the rates your shop charges. Each rate applies to the charges you select.</p>'+
+   '<div data-tax-rules></div><button type="button" class="outline" data-add-tax>Add tax rate</button></fieldset>'+
    select('preview_type','Preview document',kinds,'Invoice'),'Save template',async f=>{
+    if([...taxRules.children].some(rule=>!rule.querySelector('[data-tax-category]:checked')))
+     throw Error('Choose at least one charge for each tax rate.');
     await save('branding',settings(f),doc?.id);
     await openTab('Invoice Template');status.textContent='Invoice template saved.';
    });
   const toolbar=row();toolbar.append(action('Back to Invoices',()=>openTab('Invoices')));
   const preview=panel(), sample=el('div'), logoStatus=f.querySelector('[data-logo-status]');
+  const taxRules=f.querySelector('[data-tax-rules]'),addTax=f.querySelector('[data-add-tax]');
+  function readTaxRules(){
+   return [...taxRules.children].flatMap(rule=>{
+    const name=rule.querySelector('[name=tax_name]').value.trim();
+    const field=rule.querySelector('[name=tax_rate]');
+    const rate=Math.round(Number(field.value)*10000);
+    const categories=[...rule.querySelectorAll('[data-tax-category]:checked')].map(box=>box.value);
+    return name&&field.validity.valid&&rate>0&&categories.length?[{name,rate,categories}]:[];
+   });
+  }
+  function addTaxRule(rule={}){
+   const fieldset=el('fieldset');
+   fieldset.innerHTML='<legend>Tax rate</legend><div class="form-grid fleet-account-fields">'+
+    input('tax_name','Invoice label','text',rule.name||'',true,'maxlength="60" pattern=".*\\S.*" placeholder="Sales tax"')+
+    input('tax_rate','Rate (%)','number',rule.rate?rule.rate/10000:'',true,'min=".0001" max="100" step=".0001" inputmode="decimal"')+
+    '</div><div class="dispatch-actions">'+Object.entries(taxCategories).map(([key,label])=>
+     '<label><input type="checkbox" data-tax-category value="'+key+'" '+(rule.categories?.includes(key)?'checked':'')+'> '+label+'</label>').join('')+'</div>';
+   fieldset.append(action('Remove tax rate',()=>{
+    const next=fieldset.nextElementSibling;
+    fieldset.remove();addTax.disabled=false;
+    (next?.querySelector('input')||addTax).focus();renderPreview();
+   }));
+   taxRules.append(fieldset);
+   addTax.disabled=taxRules.children.length>=maxTaxRules;
+   return fieldset;
+  }
+  for(const rule of (d.tax_rules||[]).slice(0,maxTaxRules))addTaxRule(rule);
+  addTax.addEventListener('click',()=>addTaxRule().querySelector('input').focus());
   function sampleDocument(){
    const kind={Invoice:'invoice','Work Order':'order',Estimate:'estimate'}[f.elements.preview_type.value];
    const business=f.elements.name.value.trim()||'Sample Repair Shop';
@@ -799,12 +877,13 @@ const mechanicWorkspace = (() => {
    const order={company:'Sample Customer',email:'billing@example.test',customer_phone:'555-010-0132',phone_extension:'204',
     unit_number:'101',make:'International',model:'LT',year:'2022',
     vin:'3HSDZAPR8NN053824',plate:'TRK-101',mileage:'125000',tech_name:'Alex Morgan',service_date:issued,
-    description:'Replaced the air filter and checked for leaks.',
+    description:'Replaced the air filter and checked for leaks.',tax_rules:readTaxRules(),
     parts:[{name:'Engine air filter',number:'AF-101',quantity:2,price:3200}],labor:{mode:'By job',rate:8500}};
    const invoice={number:'INV-000001',business,customer:order.company,email:order.email,issued,due:due.toISOString().slice(0,10),
     work_order_number:'WO-000001',notes:order.description,work_details:invoiceWorkDetails(order),
     lines:[{kind:'part',description:'Engine air filter · Part #AF-101',quantity:2,rate:3200,total:6400},
      {kind:'labor',description:'Labor',quantity:1,rate:8500,total:8500}]};
+   invoice.lines.push(...taxLines(invoice.lines,order.tax_rules));
    return {kind,serial:1,data:kind==='invoice'?invoice:order};
   }
   function renderPreview(){sample.replaceChildren(documentView(sampleDocument(),settings(f)))}
@@ -896,5 +975,5 @@ const mechanicWorkspace = (() => {
   return delivery(asEstimate?'send_estimate':'send',{document_id:documentId,destination});
  }
  return {open,reset,saveInvoice,invoiceForWorkOrder,brand,documentView,documentTitle,number,estimateFromWorkOrder,
-  invoiceWorkDetails,invoiceLineKind,invoiceVisibilityChoices,deliveryFleets,sendToFleet,renderNavigation,lineTotal};
+  invoiceWorkDetails,invoiceLineKind,invoiceVisibilityChoices,deliveryFleets,sendToFleet,renderNavigation,lineTotal,taxLines};
 })();
