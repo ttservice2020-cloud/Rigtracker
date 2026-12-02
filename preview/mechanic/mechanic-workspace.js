@@ -198,7 +198,8 @@ const mechanicWorkspace = (() => {
    ['Labor Total',cash(sum(charges.filter(line=>invoiceLineKind(line)==='labor')))],
    ['Gross Total',cash(invoiceTotal(doc))],
   ]);
-  addTemplateFooter(sheet,brand);
+  const notice=brand.template?.invoice_notice??brand.template?.footer;
+  if(notice)sheet.append(el('p',notice));
   return sheet;
  }
  function documentView(doc,brand={}){
@@ -834,7 +835,8 @@ const mechanicWorkspace = (() => {
    const fields=f.elements;
    return {tax_rules:readTaxRules(),name:fields.name.value.trim(),contact:fields.contact.value.trim(),logo:fields.remove_logo.checked?'':logo,template:{
     invoice_title:fields.invoice_title.value.trim(),order_title:fields.order_title.value.trim(),estimate_title:fields.estimate_title.value.trim(),
-    footer:fields.footer.value.trim(),show_truck:fields.show_truck.checked,show_description:fields.show_description.checked,
+    footer:fields.footer.value.trim(),invoice_notice:fields.invoice_notice.value.trim(),
+    show_truck:fields.show_truck.checked,show_description:fields.show_description.checked,
     hidden_invoice_fields:visibility.hiddenFields(),
    }};
   }
@@ -847,7 +849,9 @@ const mechanicWorkspace = (() => {
    input('invoice_title','Invoice file and email title','text',template.invoice_title||'',false,'maxlength="60" placeholder="Invoice"')+
    input('order_title','Work order title','text',template.order_title||'',false,'maxlength="60" placeholder="Work Order"')+
    input('estimate_title','Estimate title','text',template.estimate_title||'',false,'maxlength="60" placeholder="Estimate"')+'</div>'+
-   notes('footer','Footer note',template.footer)+
+   notes('invoice_notice','Invoice notice',template.invoice_notice??template.footer)+
+   '<p class="muted">This notice prints at the bottom of every customer invoice.</p>'+
+   notes('footer','Work order and estimate footer',template.footer)+
    '<fieldset class="mechanic-invoice-visibility" data-invoice-visibility><legend>Show on customer invoices by default</legend></fieldset>'+
    '<label class="field"><span><input name="show_truck" type="checkbox" '+(template.show_truck===false?'':'checked')+'> Show truck details on work orders and estimates</span></label>'+
    '<label class="field"><span><input name="show_description" type="checkbox" '+(template.show_description===false?'':'checked')+'> Show work description on work orders and estimates</span></label>'+
