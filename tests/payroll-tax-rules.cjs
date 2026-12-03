@@ -79,6 +79,7 @@ for (const state of Object.keys(states)) {
   assert.equal(covers(state),true,state);
   const elections = Object.fromEntries((baseFields[state] || []).map(([name,,choices]) => [name,choices ? choices.at(-1)[0] : 0]));
   if (state === 'AR') elections.arMethod = 'standard';
+  if (state === 'KS') elections.ksHeadOfHousehold = 0;
   for (const periods of [52,26,24,12]) {
     const gross = 120000 / periods;
     const amount = deductions(gross,{state,periods,elections},{maContributions:0})[1];
@@ -101,6 +102,13 @@ const stateExamples = [
   ['ID',1000,52,{idStatus:'married',idAllowances:4},7,0,'2026-07-30'],
   ['ID',1000,52,{idStatus:'married',idAllowances:4},20,0,'2026-07-31'],
   ['KS',2000,24,{ksStatus:'married',ksPersonal:2,ksAllowances:1},41.44],
+  ['KS',2000,24,{ksStatus:'married',ksPersonal:2,ksSpouse:1,ksHeadOfHousehold:0,ksAllowances:1},41.44],
+  ['KS',1125.22,52,{ksStatus:'single',ksPersonal:0,ksSpouse:0,ksHeadOfHousehold:2,ksAllowances:1},42.41],
+  ['KS',1125.22,52,{ksStatus:'single',ksPersonal:0,ksHeadOfHousehold:0,ksAllowances:0,ksCertificateAllowances:3},42.41],
+  ['KS',1125.22,52,{ksStatus:'single',ksPersonal:1,ksSpouse:0,ksHeadOfHousehold:0,ksAllowances:1},44.90],
+  ['KS',1125.22,52,{ksStatus:'single',ksPersonal:0,ksSpouse:0,ksHeadOfHousehold:0,ksAllowances:1},47.39],
+  ['KS',1125.22,52,{ksStatus:'single',ksPersonal:0,ksAllowances:1},54.73],
+  ['KS',1125.22,52,{ksStatus:'single',ksPersonal:1,ksAllowances:2},42.41],
   ['LA',700,52,{laDeduction:1},13.98],
   ['LA',4600,26,{laDeduction:2},111.54],
   ['ME',1000,52,{meStatus:'single',meAllowances:2},32],
@@ -117,6 +125,11 @@ const stateExamples = [
 for (const [state,wages,periods,elections,expected,federalAmount = 0,date = '2026-11-27'] of stateExamples) {
   assert.equal(stateFormulas.calculate(state,{date,wages,periods,elections,federalAmount,input:{}}),expected,state);
 }
+const kansasK4 = { ksStatus:'single',ksPersonal:0,ksSpouse:0,ksHeadOfHousehold:2,ksAllowances:1 };
+assert.deepEqual(deductions(1125.22,{state:'KS',filingStatus:'head',credits:2200,elections:kansasK4}),
+  [30.18,42.41,0,69.76,16.32,0]);
+assert.equal(deductions(1125.22,{state:'KS',elections:{...kansasK4,ksPersonal:1}})[1],null);
+assert.equal(deductions(1125.22,{state:'KS',elections:{ksStatus:'single',ksPersonal:0,ksAllowances:0,ksCertificateAllowances:2.5}})[1],null);
 assert.equal(deductions(850,{state:'AL',federalForm:'special',elections:{alStatus:'married',alDependents:2}})[1],null);
 assert.equal(deductions(1000,{state:'WV',elections:{wvStatus:'one',wvExemptions:1}},
   {date:'2026-06-11',periodStartsOn:'2026-06-01'})[1],null);

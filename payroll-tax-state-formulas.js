@@ -86,8 +86,11 @@ const payrollTaxStateFormulas = (() => {
     HI: [['hiStatus','HW-4 withholding status',filingStatuses], ['hiAllowances','HW-4 withholding allowances']],
     ID: [['idStatus','ID W-4 withholding status',filingStatuses],
       ['idAllowances','ID W-4 child credit allowances (checks before July 31, 2026)']],
-    KS: [['ksStatus','K-4 withholding status',filingStatuses], ['ksPersonal','K-4 worksheet lines A and B allowances',[[0,'0'],[1,'1'],[2,'2']]],
-      ['ksAllowances','K-4 worksheet line C dependent allowances']],
+    KS: [['ksStatus','K-4 line A / certificate line 3 · allowance rate',[['single','Single'],['married','Joint']]],
+      ['ksPersonal','K-4 lines B + C · personal and spouse allowances',[[0,'0'],[1,'1'],[2,'2']]],
+      ['ksSpouse','K-4 line C · spouse allowance',[[0,'0'],[1,'1']]],
+      ['ksHeadOfHousehold','K-4 line D · head of household',[[0,'0 · No'],[2,'2 · Head of household']]],
+      ['ksAllowances','K-4 line E · dependent allowances']],
     MS: [['msStatus','Mississippi Form 89-350 withholding status',[
       ['none','No certificate'], ['single','Single'], ['head','Head of family'], ['married','Married']]],
       ['msExemption','Form 89-350 line 6 total exemptions',null,'money']],
@@ -486,8 +489,16 @@ const payrollTaxStateFormulas = (() => {
     KS:({ wages, periods, elections }) => {
       const married = Number(elections.ksStatus === 'married');
       const [lower,upper,base] = kansasTables[periods][married];
-      const personal = elections.ksPersonal === 2 ? kansasStandard[periods][1] : kansasStandard[periods][0] * elections.ksPersonal;
-      const taxable = wages - personal - kansasAllowance[periods] * elections.ksAllowances;
+      const headAllowances = elections.ksHeadOfHousehold ?? 0;
+      const certificateTotal = elections.ksCertificateAllowances ??
+        (Object.hasOwn(elections,'ksSpouse') ? elections.ksPersonal + headAllowances + elections.ksAllowances : null);
+      // KW-100 uses the signed certificate total. The first allowance for Single, or first two for Joint, are personal.
+      const personalCount = certificateTotal !== null ? Math.min(certificateTotal,married + 1)
+        : headAllowances === 2 ? 1 : elections.ksPersonal;
+      const personal = personalCount === 2 ? kansasStandard[periods][1] : kansasStandard[periods][0] * personalCount;
+      const additional = certificateTotal !== null ? certificateTotal - personalCount
+        : elections.ksAllowances + Number(headAllowances === 2);
+      const taxable = wages - personal - kansasAllowance[periods] * additional;
       return bracketTax(taxable,[[lower,.052,0],[upper,.0558,base]]);
     },
     ME:maine,
@@ -536,8 +547,16 @@ const payrollTaxStateFormulas = (() => {
   };
 
   function hasElections(state, elections) {
+    if (state === 'KS' && elections && Object.hasOwn(elections,'ksCertificateAllowances') &&
+      (Object.hasOwn(elections,'ksSpouse') || !Number.isInteger(elections.ksCertificateAllowances) ||
+        elections.ksCertificateAllowances < 0 || elections.ksCertificateAllowances > 101)) return false;
+    if (state === 'KS' && elections && Object.hasOwn(elections,'ksSpouse')) {
+      if (![0,1].includes(elections.ksPersonal - elections.ksSpouse)) return false;
+      if (elections.ksHeadOfHousehold === 2 && (elections.ksStatus !== 'single' || elections.ksPersonal !== 0)) return false;
+    }
     return Boolean(elections && (fields[state] || []).every(([key,,choices,format]) => {
-      const value = elections[key];
+      const optionalKansasEntry = key === 'ksHeadOfHousehold' || key === 'ksSpouse';
+      const value = optionalKansasEntry && !Object.hasOwn(elections,key) ? 0 : elections[key];
       return choices ? choices.some(([choice]) => choice === value)
         : Number.isFinite(value) && value >= 0 && (format === 'percent' ? value <= 100 : format === 'money' || Number.isInteger(value));
     }));

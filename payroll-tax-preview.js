@@ -130,11 +130,57 @@ const payrollTaxPreview = (() => {
   }
 
   function electionFields(state, elections) {
-    return (payrollTaxRules.baseFields[state] || []).map(([key, label, choices, format]) => field(key, label, {
+    const definitions = payrollTaxRules.baseFields[state] || [];
+    const makeField = ([key, label, choices, format]) => field(key, label, {
       choices, value:elections[key] ?? (key === 'azRate' ? 2 : choices ? choices[0][0] : 0),
       step:format === 'percent' ? '0.0001' : format === 'money' ? '0.01' : 1,
       max:format === 'percent' ? 100 : format === 'money' ? 100000000 : 99
-    }));
+    });
+    if (state !== 'KS') return definitions.map(makeField);
+
+    const personalAndSpouse = elections.ksPersonal ?? 0;
+    const spouseAllowance = elections.ksSpouse ?? Math.max(0,personalAndSpouse - 1);
+    const [rate, personal, spouse, head, dependents] = definitions.map(definition => {
+      if (definition[0] === 'ksPersonal') return field('ksSelfAllowance','K-4 line B · personal allowance',{
+        choices:[[0,'0'],[1,'1']],value:personalAndSpouse - spouseAllowance
+      });
+      const entry = makeField(definition);
+      if (definition[0] === 'ksSpouse') entry.querySelector('select').value = spouseAllowance;
+      return entry;
+    });
+    const certificateOnly = field('ksCertificateOnly','Enter total from the signed K-4',{
+      type:'checkbox',value:Object.hasOwn(elections,'ksCertificateAllowances') || !Object.hasOwn(elections,'ksPersonal')
+    });
+    const certificateTotal = field('ksCertificateAllowances','K-4 certificate line 4 · total allowances',{
+      value:elections.ksCertificateAllowances ?? personalAndSpouse + (elections.ksHeadOfHousehold ?? 0) + (elections.ksAllowances ?? 0),
+      step:1,max:101
+    });
+    const total = element('output');
+    total.id = 'payroll-tax-ksTotalAllowances';
+    const label = element('label','K-4 line F / certificate line 4 · total allowances');
+    label.htmlFor = total.id;
+    const summary = element('div','','field');
+    summary.append(label,total);
+    const worksheet = fieldset('Personal Allowance Worksheet',grid(personal,spouse,head,dependents,summary));
+    const [personalInput, spouseInput, headInput, dependentInput] = worksheet.querySelectorAll('select,input');
+    const rateInput = rate.querySelector('select');
+    const certificateToggle = certificateOnly.querySelector('input');
+    const certificate = fieldset('Kansas K-4',certificateOnly,grid(rate,certificateTotal),worksheet);
+    total.setAttribute('for',[personalInput,spouseInput,headInput,dependentInput].map(input => input.id).join(' '));
+    function update() {
+      const personalClaims = Number(personalInput.value) + Number(spouseInput.value);
+      const headClaim = Number(headInput.value);
+      total.value = personalClaims + headClaim + Number(dependentInput.value);
+      const direct = certificateToggle.checked;
+      visible(certificateTotal,direct);
+      worksheet.hidden = worksheet.disabled = direct;
+      headInput.setCustomValidity(headClaim === 2 && (rateInput.value !== 'single' || personalClaims !== 0)
+        ? 'For head of household, select Single on line A and enter 0 on lines B and C.' : '');
+    }
+    certificate.addEventListener('input',update);
+    certificate.addEventListener('change',update);
+    update();
+    return [certificate];
   }
 
   function localityOptions(state) {
@@ -255,6 +301,7 @@ const payrollTaxPreview = (() => {
     ] });
     const stateYear = field('stateExemptYear','State exemption tax year', { value:settings.stateExemptYear,step:1,min:2020,max:2100 });
     const stateExtra = field('stateExtra','State extra withholding per check', { value:settings.stateExtra });
+    const stateFields = grid(state,treatment,stateYear,stateExtra);
     const dynamic = grid();
     const stateNotice = element('p', '', 'muted');
     const local = field('locality','Applicable local tax', { choices:localityOptions(settings.state),value:settings.locality });
@@ -280,7 +327,7 @@ const payrollTaxPreview = (() => {
     wageFields.style.cssText = 'margin:0;padding:0;border:0;min-width:0';
     wageFields.append(...(classify ? [periods] : []),
       fieldset('Federal', grid(formMode,federalStatus), multipleJobs, grid(...federalNumbers,legacy,federalExtra,federalYear)),
-      fieldset('State', grid(state,treatment,stateYear,stateExtra), dynamic, stateNotice),
+      fieldset('State', stateFields, dynamic, stateNotice),
       fieldset('County and city', grid(local,localLabel,localExtra),
         localLookup,
         localTaxes.container)
@@ -379,6 +426,12 @@ const payrollTaxPreview = (() => {
     function syncState(reset) {
       const code = inputs.state.value;
       dynamic.replaceChildren(...electionFields(code,reset ? {} : settings.elections));
+      const kansas = code === 'KS';
+      (kansas ? dynamic.firstElementChild : stateFields).append(stateExtra);
+      stateExtra.querySelector('label').textContent = kansas
+        ? 'K-4 certificate line 5 · additional withholding per check' : 'State extra withholding per check';
+      treatment.querySelector('[value="exempt"]').textContent = kansas
+        ? 'K-4 certificate line 6 · verified exemption' : 'Verified state exemption';
       inputs.stateTreatment.value = reset ? 'regular' : settings.stateTreatment;
       inputs.stateExtra.value = reset ? '0' : settings.stateExtra;
       inputs.locality.replaceChildren(...localityOptions(code).map(([key,label]) => new Option(label,key)));
@@ -402,6 +455,17 @@ const payrollTaxPreview = (() => {
         link.target = '_blank';
         link.rel = 'noopener';
         if (!payrollTaxRules.covers(code)) stateNotice.append('Automatic calculation needs review for this state. ');
+        if (code === 'KS') {
+          const k4 = element('a','Kansas K-4 worksheet');
+          k4.href = 'https://www.ksrevenue.gov/pdf/k-4.pdf';
+          k4.target = '_blank';
+          k4.rel = 'noopener';
+          if (!reset && saved && !Object.hasOwn(settings.elections,'ksSpouse') &&
+            !Object.hasOwn(settings.elections,'ksCertificateAllowances')) {
+            stateNotice.append('Check previously saved allowances against the worksheet. ');
+          }
+          stateNotice.append(k4,' · ');
+        }
         stateNotice.append(link);
       }
       syncLocal();
@@ -429,8 +493,14 @@ const payrollTaxPreview = (() => {
       const contractor = contractorMode();
       const federalForm = inputs.federalForm.value;
       const elections = Object.fromEntries((payrollTaxRules.baseFields[inputs.state.value] || []).map(([key,,choices]) => [
-        key, typeof choices?.[0]?.[0] === 'string' ? inputs[key].value : Number(inputs[key].value)
+        key, key === 'ksPersonal' ? Number(inputs.ksSelfAllowance.value) + Number(inputs.ksSpouse.value)
+          : typeof choices?.[0]?.[0] === 'string' ? inputs[key].value : Number(inputs[key].value)
       ]));
+      if (inputs.state.value === 'KS' && inputs.ksCertificateOnly.checked) {
+        elections.ksCertificateAllowances = inputs.ksCertificateAllowances.valueAsNumber;
+        elections.ksPersonal = elections.ksHeadOfHousehold = elections.ksAllowances = 0;
+        delete elections.ksSpouse;
+      }
       const savedLocalTaxes = localTaxes.read();
       if (!contractor && (inputs.locality.value === 'configured' && !savedLocalTaxes.length ||
         inputs.locality.value === 'none' && savedLocalTaxes.length)) {
