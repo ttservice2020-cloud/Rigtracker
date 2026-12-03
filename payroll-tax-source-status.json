@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-11-30T15:16:05+00:00",
+  "checked_at": "2026-12-03T16:34:15+00:00",
   "sources_checked": 66,
   "needs_review": [
     {
@@ -11,6 +11,11 @@
       "name": "Massachusetts Circular M",
       "url": "https://www.mass.gov/doc/massachusetts-circular-m-income-tax-withholding-tables-at-50-effective-january-1-2026/download",
       "status": "unavailable"
+    },
+    {
+      "name": "Pennsylvania employer withholding",
+      "url": "https://www.pa.gov/agencies/revenue/resources/tax-types-and-information/employer-withholding",
+      "status": "changed"
     },
     {
       "name": "Louisville Metro Form W-1 instructions",
