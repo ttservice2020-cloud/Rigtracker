@@ -1,0 +1,65 @@
+#fleetTemplateMakerPage {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+#fleetTemplateMakerPage [hidden] { display: none !important; }
+#fleetTemplateMakerPage h2, #fleetTemplateMakerPage h3, #fleetTemplateMakerPage p { margin: 0; }
+#fleetTemplateMakerPage .page-head { margin-bottom: 16px; }
+#fleetTemplateMakerPage .panel { margin: 0; }
+#fleetTemplateMakerStatus { min-height: 1.5em; margin-block: 0 12px !important; }
+#fleetTemplateMakerStatus:empty { min-height: 0; margin-block: 0 !important; }
+#fleetTemplateMakerStatus.tm-error { color: #ffaba7; }
+.tm-stack, .tm-templates { display: grid; gap: 14px; min-width: 0; }
+.tm-actions, .tm-destinations, .tm-timed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.tm-destinations {
+  padding-block: 4px 8px;
+  border-bottom: 1px solid #263e5b;
+}
+.tm-destinations [aria-pressed="true"] { background: #173a58; border-color: #358ce0; color: #edf6ff; }
+.tm-actions > button, .tm-destinations > button, .tm-timed > button { min-height: 44px; }
+.tm-actions > .tm-field { flex: 1 1 12rem; min-width: 0; }
+.tm-field { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.tm-field > label { font-size: 14px; font-weight: 600; color: #dce9f8; }
+.tm-field:has(input[type="checkbox"]) { display: flex; align-items: center; min-height: 44px; gap: 9px; }
+.tm-field input[type="checkbox"] { width: 19px; height: 19px; }
+.tm-templates { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.tm-card { display: grid; gap: 10px; align-content: start; }
+.tm-card h2 { overflow-wrap: anywhere; }
+.tm-category { font-size: 14px; color: #9ec8fb; font-weight: 600; }
+.tm-field-block {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #34506e;
+  border-radius: 10px;
+}
+.tm-field-block legend, .tm-access legend { font-weight: 650; padding-inline: 5px; }
+.tm-access { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 11rem),1fr)); gap: 10px; }
+.tm-sharing summary { cursor: pointer; font-weight: 700; }
+#fleetTemplateMakerPage .tm-sharing p { margin-top: 8px; }
+.tm-file-list { min-width: 0; overflow-x: auto; }
+.tm-file-list table { width: 100%; min-width: 0; }
+.tm-file-list .tm-file-group { background: #172c45; }
+.tm-file-list :is(td,th) { min-width: 6rem; }
+.tm-file-list tr > :first-child { min-width: 9rem; }
+.tm-file-list td { white-space: normal; overflow-wrap: anywhere; }
+.tm-file-list td:first-child button { word-break: break-word; text-align: left; }
+.tm-form-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 16px; min-width: 0; }
+.tm-width-full { grid-column: span 6; min-width: 0; }
+.tm-width-half { grid-column: span 3; min-width: 0; }
+.tm-width-third { grid-column: span 2; min-width: 0; }
+.tm-timed { align-items: center; margin-top: 8px; }
+.tm-timed output, .tm-calculated { font-variant-numeric: tabular-nums; color: #a9d1ff; }
+.tm-calculated { display: block; font-size: 1.3rem; margin-top: 6px; }
+.tm-file-value { overflow-wrap: anywhere; white-space: pre-wrap; }
+.tm-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 560px) {
+  .tm-width-half, .tm-width-third { grid-column: span 6; }
+}

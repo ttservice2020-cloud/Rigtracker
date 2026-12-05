@@ -610,6 +610,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <link rel="stylesheet" href="./annual-dot-inspections.css?v=work-orders-1">
 <link rel="stylesheet" href="./driver-app.css?v=top-nav-1">
 <link rel="stylesheet" href="./office-tools.css?v=withholding-forms-1">
+<link rel="stylesheet" href="./template-maker.css?v=1">
 </head>
 <body>
 <div id="appTop">
@@ -675,6 +676,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <button type="button" data-fleet-page="mechanicWorkspacePage" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button>
    <button type="button" id="fleetCompanyRecordsOpen" aria-haspopup="dialog" aria-controls="fleetCompanyRecordsDialog">Company Records</button>
    <button type="button" data-fleet-page="hrTaxFormsPage" onclick="showFleetSection('hr')">HR</button>
+   <button type="button" data-fleet-page="fleetTemplateMakerPage" onclick="templateMaker.open(adminFleetId)">Template Maker</button>
   </div>
  </nav>
 </div>
@@ -2407,6 +2409,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <div class="fleet-tools-grid">
      <button type="button" class="card fleet-tool hidden" data-office-tool="profiles">Employee Profiles</button>
      <button type="button" class="card fleet-tool hidden" data-office-tool="hr">HR</button>
+     <button type="button" class="card fleet-tool hidden" id="officeTemplateMakerButton" data-office-tool="templates">Template Maker</button>
      <button type="button" class="card fleet-tool hidden" data-office-tool="payroll" id="companyOfficePayrollButton"><span class="payroll-label">Payroll</span></button>
      <button type="button" class="card fleet-tool hidden" data-office-tool="settlements">Load Settlements</button>
      <button type="button" class="card fleet-tool hidden" data-office-tool="hourly">Hourly Time</button>
@@ -2425,6 +2428,17 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    </section>
    <p id="officeNoTools" class="muted hidden">Ask your Fleet Admin to assign access to Office tools.</p>
   </div>
+ </section>
+ <section class="page fleet-account-page" id="fleetTemplateMakerPage">
+  <div class="page-head">
+   <h1>Template Maker</h1>
+   <div class="tm-actions">
+    <button type="button" class="outline" id="fleetTemplateMakerRefresh">Refresh</button>
+    <button type="button" class="primary-btn" id="fleetTemplateMakerNew" hidden>New Template</button>
+   </div>
+  </div>
+  <p class="muted" id="fleetTemplateMakerStatus" role="status"></p>
+  <div class="tm-stack" id="fleetTemplateMakerBody"></div>
  </section>
  <section class="page fleet-account-page" id="hrTaxFormsPage">
   <div class="page-head"><div><button class="back" id="hrTaxFormsBack" type="button">← Back</button><h1>HR</h1></div>
@@ -2861,7 +2875,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </dialog>
 <script src="./employee-card.js?v=1"></script>
 <script src="./fleet-live-view.js?v=site-split-1"></script>
-<script src="./office-tools.js?v=site-split-1"></script>
+<script src="./office-tools.js?v=template-maker-1"></script>
+<script src="./template-definition.js?v=1"></script>
+<script src="./template-maker.js?v=1"></script>
 <script src="./employee-access.js?v=1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=pay-schedules-1"></script>
@@ -2980,6 +2996,7 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
   const workspace=document.getElementById('mechanicWorkspacePage');
   document.getElementById('mechanicInvoicesButton').setAttribute('aria-current',page===workspace.id&&['Invoices','Invoice Template'].includes(workspace.dataset.section)?'page':'false');
  }
+ document.getElementById('officeTemplateMakerButton').setAttribute('aria-current',role==='employee'&&page==='fleetTemplateMakerPage'?'page':'false');
  employeeNavTop.classList.toggle('hidden',role!=='employee'&&!profileReady);
 }
 const accountLabels={driver:'Owner Op',company:'Company Driver',fleet:'Fleet Admin',employee:'Office',mechanic:'Mechanic',platform_owner:'Platform Owner'};
@@ -3178,6 +3195,7 @@ async function signOut({remindClock=false,local=false}={}){
   ownerEscrow.reset();
   payrollTaxPreview.reset();
   officePayroll.reset();
+  templateMaker.reset();
   hrTaxForms.reset();
   payrollTaxUpdates.reset();
   adminFleetId=null;

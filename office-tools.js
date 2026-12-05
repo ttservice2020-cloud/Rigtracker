@@ -40,6 +40,8 @@ const officeTools = (() => {
     for (const tab of tabs) {
       const key = tab.dataset.officeTool;
       const available = key === 'review-issue' || key === 'hr' ? Boolean(employee && !employee.password_required)
+        : key === 'templates' ? Boolean(employee && !employee.password_required &&
+          ['official','assets','dispatch','hr','payments','payroll','settlements'].some(has))
         : key === 'office_messages' ? Boolean(employee && !employee.password_required)
         : key === 'profiles' ? employee?.office_can_manage_profiles || canEditEmployeeCards()
         : key === 'link-profiles' ? canLinkProfiles()
@@ -610,6 +612,7 @@ const officeTools = (() => {
   const routes = {
     'link-profiles':openProfileLink,'review-issue':()=>openReviewIssue(),
     hr:()=>hrTaxForms.open(employee.fleet_id),
+    templates:()=>templateMaker.open(employee.fleet_id),
     bol_payments:()=>fleetBolPayments.open(employee.fleet_id),
     office_messages:()=>fleetOfficeCommunications.open(),
     dispatch:()=>showOfficeDispatch('current'),drivers:()=>showOfficeDispatch('drivers'),
