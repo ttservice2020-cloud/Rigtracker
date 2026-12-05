@@ -1166,8 +1166,17 @@ const companyDriverTools = (() => {
           byId('companyPayrollStatus').textContent = 'Payroll access is required.';
           return;
         }
-        const queue = await rpc('payroll_queue', data.fleet_id);
+        const [queue, schedules] = await Promise.all([rpc('payroll_queue', data.fleet_id),
+          payrollSchedules.load(supabaseClient, data.fleet_id).catch(() => null)]);
         if (currentUser !== user || payrollRequest !== request || !page.classList.contains('active') || payrollSection !== 'records') return;
+        if (driverScheduleFleet && driverScheduleFleet !== data.fleet_id) {
+          resetStatementPreview();
+          setDefaultStatementPeriod();
+        }
+        driverScheduleFleet = data.fleet_id;
+        driverSchedule = schedules ? payrollSchedules.forGroup(schedules,'drivers') : null;
+        const date = todayForZone(preferredZone);
+        scheduledDriverPeriod.update(driverSchedule, date, driverPeriodAuto && !activeStatement);
         paintPayroll(queue);
         void loadSavedSettlements(user, data.fleet_id);
         byId('companyPayrollStatus').textContent = '';
@@ -1197,6 +1206,14 @@ const companyDriverTools = (() => {
     weekday:'short',month:'short',day:'numeric',timeZone:'UTC'
   });
 
+  const statementStart = byId('companyStatementStart');
+  const statementEnd = byId('companyStatementEnd');
+  const statementSchedule = byId('companyScheduledPeriod');
+  const scheduledDriverPeriod = payrollSchedules.picker(statementSchedule, statementStart, statementEnd, statementDatesChanged);
+  let driverScheduleFleet;
+  let driverSchedule;
+  let driverPeriodAuto = true;
+
   function settlementDeliveryLabel(date) {
     return date ? settlementDateFormat.format(new Date(date + 'T00:00:00Z')) : 'Date unavailable';
   }
@@ -1208,6 +1225,7 @@ const companyDriverTools = (() => {
     monday.setUTCDate(monday.getUTCDate()-6);
     byId('companyStatementStart').value = monday.toISOString().slice(0,10);
     byId('companyStatementEnd').value = sunday.toISOString().slice(0,10);
+    driverPeriodAuto = true;
   }
 
   function statementPeriod() {
@@ -1219,7 +1237,20 @@ const companyDriverTools = (() => {
   function syncStatementPeriodControls() {
     const locked = Boolean(settlementView?.saving || activeStatement?.removing || (activeStatement?.editable && activeStatement.periodStart));
     byId('companyStatementStart').disabled = byId('companyStatementEnd').disabled = locked;
+    statementSchedule.disabled = locked;
+    scheduledDriverPeriod.sync();
   }
+
+  function statementDatesChanged() {
+    driverPeriodAuto = false;
+    scheduledDriverPeriod.sync();
+    clearStatementLoadSelection();
+    if (settlementView?.loads && activeSettlementView(settlementView)) {
+      paintSettlementLoads(settlementView,settlementView.loads);
+    }
+  }
+
+  for (const date of [statementStart, statementEnd]) date.addEventListener('change', statementDatesChanged);
 
   function checkedSettlementIds() {
     return [...byId('companyPayrollLoadSettlements').querySelectorAll('[data-settlement-load]:checked:not(:disabled)')]
@@ -1337,10 +1368,13 @@ const companyDriverTools = (() => {
     const missingBase = lines.some(line => !line.base_pay_entered);
     const payPeriod = settlement.period_start && settlement.period_end
       ? settlement.period_start + ' to ' + settlement.period_end : '';
+    const period = editable && settlement.period_start && payrollSchedules.periodFor(driverSchedule, settlement.period_start);
+    const scheduled = period && period.startsOn === settlement.period_start && period.endsOn === settlement.period_end;
     const taxContext = settlement.id && lines.length && canManageTax() ? {
       mode:'preview',kind:'settlement',reference:settlement.id,fleet:payroll?.fleet_id,user:currentUser,
       hrReference:settlement.driver_profile_id,
       name:[settlement.driver,settlement.settlement_number].filter(Boolean).join(' · '),payPeriod,
+      ...(scheduled ? {payDate:period.payDate,payPeriodsPerYear:period.payPeriodsPerYear,startsOn:period.startsOn} : {}),
       gross:missingBase ? null : settlement.total_pay,loads:statementLoads,loadCount:settlement.load_count,loadRevision:settlement.load_revision,
       lumperReimbursement:Math.round(statementLoads.reduce((sum,line) => sum + line.lumperReimbursement,0)*100)/100
     } : null;
@@ -1668,14 +1702,6 @@ const companyDriverTools = (() => {
       resetStatementPreview();
       void loadSettlementLoads(payroll?.fleet_id,picker.value);
     };
-    for (const name of ['companyStatementStart','companyStatementEnd']) {
-      byId(name).onchange = () => {
-        clearStatementLoadSelection();
-        if (settlementView?.loads && activeSettlementView(settlementView)) {
-          paintSettlementLoads(settlementView,settlementView.loads);
-        }
-      };
-    }
     byId('companyPayrollNewStatement').onclick = resetStatementPreview;
     byId('companyPayrollCreateSettlement').onclick = createSettlementPreview;
     byId('companyPayrollOpenDriver').onclick = () => {
@@ -1862,6 +1888,9 @@ const companyDriverTools = (() => {
     activeStatement = null;
     settlementView = null;
     for (const name of ['companyStatementStart','companyStatementEnd']) byId(name).value = '';
+    driverScheduleFleet = driverSchedule = null;
+    driverPeriodAuto = true;
+    scheduledDriverPeriod.update(null);
     resetStatementPreview();
     byId('companyPayrollCreateSettlement').disabled = true;
     payrollQueueSignature = null;

@@ -1219,8 +1219,9 @@ const payrollTaxPreview = (() => {
     const payDate = field('payDate','Pay date',{ type:'date',value:date });
     const payDateInput = payDate.querySelector('input');
     const contractor = saved?.settings.taxTreatment === contractorTaxTreatment;
+    const periods = context.payPeriodsPerYear || saved?.settings.periods;
     const summary = contractor ? '1099-NEC Contractor · Effective ' + saved.effective_on : saved ? [payrollTaxRules.states[saved.settings.state][0],
-      payrollTaxRules.periods[saved.settings.periods],'Elections effective ' + saved.effective_on].join(' · ')
+      payrollTaxRules.periods[periods],'Elections effective ' + saved.effective_on].join(' · ')
       : 'No tax elections are saved for this pay date.';
     const actions = element('div','','office-payroll-actions');
     if (hrTaxForms.canManage()) actions.append(button('Open HR Tax Forms',() => {
@@ -1493,7 +1494,7 @@ const payrollTaxPreview = (() => {
           supplemental:payItems.supplemental(pay),reimbursementOnly:grossPay > 0 && pay.taxableGross === 0};
         for (const [key] of wageBases) input[key] = Number.isFinite(value(key)) ? value(key) : pay.wageBases[key];
         input.localTaxWages = savedLocalTaxes.map((tax,index) => tax.method === 'rate' ? value('localTaxWages' + index) : undefined);
-        const { employee, employer } = payrollTaxRules.calculate(saved.settings,input);
+        const { employee, employer } = payrollTaxRules.calculate({...saved.settings,periods},input);
         for (const [type,key] of [['federal','reviewedFederal'],['state','reviewedState'],['local','reviewedLocal']]) {
           if (Number.isNaN(value(key))) continue;
           const row = employee.find(row => row.type === type);
@@ -1503,7 +1504,7 @@ const payrollTaxPreview = (() => {
         }
         employee.push(...otherTaxes.read());
         employer.push(...estimateUnemployment(form,pay.wageBases,year));
-        const deductionsForStatement = [...deductions,...garnishments.read(saved.settings.periods)];
+        const deductionsForStatement = [...deductions,...garnishments.read(periods)];
         const taxTotal = employee.every(row => row.amount !== null)
           ? money(employee.reduce((sum,row) => sum + row.amount,0)) : null;
         const subtotal = taxTotal === null ? null
@@ -1659,7 +1660,7 @@ const payrollTaxPreview = (() => {
     if (options.mode === '1099' && !payrollContractorTax.canPrepare()) return;
     const context = { ...options,user:currentUser };
     session = context;
-    const date = today();
+    const date = options.mode === 'preview' && options.payDate || today();
     body.replaceChildren();
     title.textContent = options.mode !== 'preview' ? 'Withholding Forms & Elections'
       : options.salaryPay ? 'Create Salary Paycheck' : options.kind === 'office' ? 'Create Paycheck' : 'Pay & Taxes';

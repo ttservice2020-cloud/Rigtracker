@@ -13,6 +13,16 @@ const officePayroll = (() => {
   const salaryForm = byId('officePayrollSalaryForm');
   const salaryEmployee = salaryForm.elements.employee;
   const salaryStatus = byId('officePayrollSalaryStatus');
+  const hourlyFrom = byId('officePayrollFrom');
+  const hourlyTo = byId('officePayrollTo');
+  const hourlyPeriod = payrollSchedules.picker(byId('officeHourlyPeriod'), hourlyFrom, hourlyTo, () => void refresh());
+  const salaryPeriod = payrollSchedules.picker(byId('officeSalaryPeriod'), salaryForm.elements.starts, salaryForm.elements.ends, () => {});
+  const scheduleForm = byId('officePayrollScheduleForm');
+  const scheduleFields = byId('officeScheduleFields');
+  const scheduleStatus = byId('officeScheduleStatus');
+  const scheduleGroup = scheduleForm.elements.group;
+  const scheduleFrequency = scheduleForm.elements.frequency;
+  scheduleGroup.replaceChildren(...Object.entries(payrollSchedules.groups).map(([key, label]) => new Option(label, key)));
   const stubRange = byId('officePayrollStubRange');
   const stubStatus = byId('officePayrollStubStatus');
   const stubList = byId('officePayrollStubList');
@@ -25,6 +35,9 @@ const officePayroll = (() => {
   let payrollTab = 'Hourly';
   let tabRequest;
   let salaryEmployees = [];
+  let schedules = {};
+  let scheduleLoad;
+  let scheduleSave;
 
   function hours(seconds) {
     const value = Math.max(0, Number(seconds) || 0);
@@ -38,20 +51,29 @@ const officePayroll = (() => {
     return year + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
   }
 
-  function open(targetFleet = null) {
+  async function open(targetFleet = null) {
     if (!currentUser) return;
     if (fleet !== targetFleet) reset();
+    const applyHourly = !hourlyFrom.value;
+    const applySalary = !salaryForm.elements.starts.value;
     origin = accountTypeFor(currentUser) === 'fleet' ? 'fleet' : 'employee';
     fleet = targetFleet;
     byId('officePayrollTaxUpdates').hidden = true;
     const now = new Date();
     const first = new Date(now.getFullYear(), now.getMonth(), 1);
-    byId('officePayrollFrom').value ||= localDate(first);
-    byId('officePayrollTo').value ||= localDate(now);
+    hourlyFrom.value ||= localDate(first);
+    hourlyTo.value ||= localDate(now);
     stubRange.elements.starts.value ||= localDate(first);
     stubRange.elements.ends.value ||= localDate(now);
     showTab('Hourly');
     showPage('officePayrollPage');
+    const user = currentUser;
+    if (fleet) {
+      byId('officePayrollStatus').textContent = 'Loading payroll…';
+      await loadSchedules(applyHourly, applySalary);
+      if (currentUser !== user || fleet !== targetFleet || payrollTab !== 'Hourly' ||
+        !byId('officePayrollPage').classList.contains('active')) return;
+    }
     return refresh();
   }
 
@@ -62,9 +84,17 @@ const officePayroll = (() => {
 
   function reset() {
     request = tabRequest = data = fleet = null;
+    scheduleLoad = scheduleSave = null;
+    schedules = {};
     salaryEmployees = [];
     salaryForm.reset();
     stubRange.reset();
+    hourlyFrom.value = hourlyTo.value = '';
+    updateSchedulePickers();
+    scheduleGroup.value = 'default';
+    scheduleGroup.disabled = false;
+    scheduleFields.disabled = true;
+    scheduleStatus.textContent = '';
     salaryEmployee.replaceChildren();
     salaryEmployee.disabled = salaryForm.querySelector('[type="submit"]').disabled = true;
     salaryStatus.textContent = stubStatus.textContent = '';
@@ -88,6 +118,107 @@ const officePayroll = (() => {
     return tabRequest === context && currentUser === context.user && fleet === context.fleet
       && byId('officePayrollPage').classList.contains('active');
   }
+
+  function updateSchedulePickers(applyHourly = false, applySalary = false) {
+    const date = localDate(new Date());
+    hourlyPeriod.update(payrollSchedules.forGroup(schedules,'hourly'), date, applyHourly);
+    salaryPeriod.update(payrollSchedules.forGroup(schedules,'salary'), date, applySalary);
+  }
+
+  async function loadSchedules(applyHourly, applySalary) {
+    if (!fleet || scheduleSave) return;
+    const context = scheduleLoad = {user:currentUser,fleet};
+    const hourlyRange = [hourlyFrom.value, hourlyTo.value].join('/');
+    const salaryRange = [salaryForm.elements.starts.value, salaryForm.elements.ends.value].join('/');
+    const active = () => scheduleLoad === context && currentUser === context.user && fleet === context.fleet;
+    scheduleFields.disabled = true;
+    scheduleStatus.textContent = 'Loading pay schedules…';
+    try {
+      const saved = await payrollSchedules.load(supabaseClient, context.fleet);
+      if (!active()) return;
+      schedules = saved;
+      updateSchedulePickers(applyHourly && hourlyRange === [hourlyFrom.value, hourlyTo.value].join('/'),
+        applySalary && salaryRange === [salaryForm.elements.starts.value, salaryForm.elements.ends.value].join('/'));
+      showScheduleSettings();
+      scheduleFields.disabled = false;
+      scheduleStatus.textContent = '';
+    } catch {
+      if (active()) scheduleStatus.textContent = 'Could not load pay schedules. Try Refresh.';
+    }
+  }
+
+  function showScheduleSettings() {
+    const group = scheduleGroup.value;
+    const saved = schedules[group];
+    scheduleFrequency.replaceChildren(new Option(group === 'default' ? 'Enter dates manually' : 'Use company default', ''),
+      ...Object.entries(payrollSchedules.frequencies).reverse().map(([key, label]) => new Option(label, key)));
+    scheduleFrequency.value = saved?.periods_per_year ?? '';
+    scheduleForm.elements.reference_start.value = saved?.reference_start || '';
+    scheduleForm.elements.payday_offset.value = saved?.payday_offset ?? 0;
+    updateScheduleFields();
+  }
+
+  function updateScheduleFields() {
+    const frequency = Number(scheduleFrequency.value);
+    const dated = frequency === 52 || frequency === 26;
+    const anchor = scheduleForm.elements.reference_start;
+    const lag = scheduleForm.elements.payday_offset;
+    anchor.disabled = byId('officeScheduleAnchor').hidden = !dated;
+    anchor.required = dated;
+    lag.disabled = byId('officeScheduleOffset').hidden = !frequency;
+    lag.required = Boolean(frequency);
+    const example = byId('officeScheduleExample');
+    const schedule = frequency ? {periods_per_year:frequency, reference_start:anchor.value, payday_offset:lag.valueAsNumber}
+      : scheduleGroup.value === 'default' ? null : schedules.default;
+    const period = schedule && (!dated || anchor.value && anchor.validity.valid) &&
+      Number.isInteger(schedule.payday_offset) && schedule.payday_offset >= 0 && schedule.payday_offset <= 31
+      ? payrollSchedules.latestClosed(schedule, localDate(new Date())) : null;
+    const rule = frequency === 24 ? 'Periods run from the 1st to the 15th and the 16th to the last day. '
+      : frequency === 12 ? 'Each period covers one calendar month. ' : '';
+    example.textContent = rule + (period ? 'Example period ' + payrollDateLabel(period.startsOn) + ' to ' +
+      payrollDateLabel(period.endsOn) + ' · Payday ' + payrollDateLabel(period.payDate) : '');
+  }
+
+  scheduleGroup.addEventListener('change', () => {
+    showScheduleSettings();
+    if (!scheduleFields.disabled) scheduleStatus.textContent = '';
+  });
+  scheduleForm.addEventListener('input', updateScheduleFields);
+  scheduleForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!fleet || !currentUser || scheduleFields.disabled || !scheduleForm.reportValidity()) return;
+    const context = scheduleSave = {user:currentUser,fleet};
+    const group = scheduleGroup.value;
+    const frequency = Number(scheduleFrequency.value);
+    const row = {fleet_id:context.fleet,pay_group:group,periods_per_year:frequency,
+      reference_start:scheduleForm.elements.reference_start.disabled ? null : scheduleForm.elements.reference_start.value,
+      payday_offset:scheduleForm.elements.payday_offset.valueAsNumber};
+    const active = () => scheduleSave === context && currentUser === context.user && fleet === context.fleet;
+    const applyHourly = !hourlyFrom.value || Boolean(hourlyPeriod.period) || !payrollSchedules.forGroup(schedules,'hourly');
+    const applySalary = !salaryForm.elements.starts.value || Boolean(salaryPeriod.period);
+    scheduleFields.disabled = scheduleGroup.disabled = true;
+    scheduleStatus.textContent = 'Saving pay schedule…';
+    try {
+      const table = supabaseClient.from('fleet_pay_schedules');
+      const {data: saved,error} = await (frequency ? table.upsert(row, {onConflict:'fleet_id,pay_group'}).select().single()
+        : table.delete().eq('fleet_id', context.fleet).eq('pay_group', group));
+      if (error) throw error;
+      if (!active()) return;
+      if (frequency) schedules[group] = saved;
+      else delete schedules[group];
+      updateSchedulePickers(applyHourly, applySalary);
+      if (payrollTab === 'Hourly') void refresh();
+      showScheduleSettings();
+      scheduleStatus.textContent = 'Pay schedule saved.';
+    } catch (error) {
+      if (active()) scheduleStatus.textContent = error.message || 'Could not save the pay schedule.';
+    } finally {
+      if (active()) {
+        scheduleSave = null;
+        scheduleFields.disabled = scheduleGroup.disabled = false;
+      }
+    }
+  });
 
   async function loadSalaryRoster() {
     const context = tabRequest = {user:currentUser,fleet};
@@ -128,7 +259,8 @@ const officePayroll = (() => {
     salaryStatus.textContent = '';
     void payrollTaxPreview.open({
       kind:'office',mode:'preview',reference:worker.reference,fleet:context.fleet,name:worker.name.trim() || 'Office employee',
-      salaryPay:true,startsOn,endsOn,payPeriod:payrollDateLabel(startsOn) + ' to ' + payrollDateLabel(endsOn)
+      salaryPay:true,startsOn,endsOn,payPeriod:payrollDateLabel(startsOn) + ' to ' + payrollDateLabel(endsOn),
+      payDate:salaryPeriod.period?.payDate,payPeriodsPerYear:salaryPeriod.period?.payPeriodsPerYear
     });
   });
 
@@ -228,7 +360,14 @@ const officePayroll = (() => {
       }
       if (!active()) return;
       data = result;
+      const discoveredFleet = !fleet && result?.fleet_id;
       fleet = result?.fleet_id || fleet;
+      if (discoveredFleet) {
+        const dates = [hourlyFrom.value, hourlyTo.value].join('/');
+        await loadSchedules(true, true);
+        if (!active()) return;
+        if (dates !== [hourlyFrom.value, hourlyTo.value].join('/')) return refresh();
+      }
       payrollTaxUpdates.buttonFor(fleet,byId('officePayrollTaxUpdates'));
       const picker = byId('officePayrollEmployee');
       const selected = picker.value;
@@ -339,6 +478,7 @@ const officePayroll = (() => {
       const from = byId('officePayrollFrom');
       const through = byId('officePayrollTo');
       if (date < from.value || date > through.value) from.value = through.value = date;
+      hourlyPeriod.sync();
       shiftSave.disabled = shiftCancel.disabled = false;
       dialog.close();
       void refresh({ employee:edit.person.user_id, date });
@@ -473,6 +613,7 @@ const officePayroll = (() => {
     return payrollTaxPreview.open({
       kind:'office', mode:'preview', reference:person.user_id, fleet:data.fleet_id, name:person.name,
       hourlyPay:true, startsOn, endsOn, payPeriod:payrollDateLabel(startsOn) + ' to ' + payrollDateLabel(endsOn),
+      payDate:hourlyPeriod.period?.payDate,payPeriodsPerYear:hourlyPeriod.period?.payPeriodsPerYear,
       workedHours:seconds ? Number((seconds / 3600).toFixed(4)) : null,
       hourlyRate,
       gross, hourlyNote:notes.join(' ')
@@ -521,9 +662,12 @@ const officePayroll = (() => {
   }
 
   byId('officePayrollEmployee').addEventListener('change', () => paint());
-  byId('officePayrollFrom').addEventListener('change', () => void refresh());
-  byId('officePayrollTo').addEventListener('change', () => void refresh());
-  const loadTab = {Hourly:refresh,Salary:loadSalaryRoster,Stubs:loadStubs};
+  for (const input of [hourlyFrom, hourlyTo]) input.addEventListener('change', () => {
+    hourlyPeriod.sync();
+    void refresh();
+  });
+  for (const input of [salaryForm.elements.starts, salaryForm.elements.ends]) input.addEventListener('change', salaryPeriod.sync);
+  const loadTab = {Hourly:refresh,Salary:loadSalaryRoster,Stubs:loadStubs,Schedules:loadSchedules};
   for (const control of tabs) control.addEventListener('click', () => {
     const tab = control.dataset.officePayroll;
     if (tab === payrollTab) return;

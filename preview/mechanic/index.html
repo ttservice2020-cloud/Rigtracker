@@ -2093,6 +2093,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
      <button class="outline" type="button" data-office-payroll="Hourly" aria-controls="officePayrollHourly" aria-pressed="true">Hourly</button>
      <button class="outline" type="button" data-office-payroll="Salary" aria-controls="officePayrollSalary" aria-pressed="false">Salary</button>
      <button class="outline" type="button" data-office-payroll="Stubs" aria-controls="officePayrollStubs" aria-pressed="false">Pay Stubs</button>
+     <button class="outline" type="button" data-office-payroll="Schedules" aria-controls="officePayrollSchedules" aria-pressed="false">Pay Schedules</button>
     </nav>
    </div>
    <div id="officePayrollHourly">
@@ -2100,6 +2101,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <p id="officePayrollStatus" class="muted" role="status"></p>
     <section class="panel office-payroll-filter">
      <div class="field"><label for="officePayrollEmployee">Company employee</label><select id="officePayrollEmployee"><option value="">All Hourly Employees</option></select></div>
+     <div class="field" hidden><label for="officeHourlyPeriod">Scheduled pay period</label><select id="officeHourlyPeriod"></select></div>
      <div class="office-payroll-date-range">
       <div class="field"><label for="officePayrollFrom">From</label><input id="officePayrollFrom" type="date"></div>
       <div class="field"><label for="officePayrollTo">Through</label><input id="officePayrollTo" type="date"></div>
@@ -2111,12 +2113,27 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <div id="officePayrollSalary" class="hidden">
     <form id="officePayrollSalaryForm" class="panel office-payroll-filter">
      <div class="field"><label for="officePayrollSalaryEmployee">Office employee</label><select id="officePayrollSalaryEmployee" name="employee" required disabled></select></div>
+     <div class="field" hidden><label for="officeSalaryPeriod">Scheduled pay period</label><select id="officeSalaryPeriod"></select></div>
      <div class="office-payroll-date-range">
       <div class="field"><label for="officeSalaryFrom">Pay period starts</label><input id="officeSalaryFrom" name="starts" type="date" min="2020-01-01" max="2100-12-31" required></div>
       <div class="field"><label for="officeSalaryTo">Pay period ends</label><input id="officeSalaryTo" name="ends" type="date" min="2020-01-01" max="2100-12-31" required></div>
      </div>
      <p id="officePayrollSalaryStatus" class="muted" role="status"></p>
      <button class="primary-btn" type="submit" disabled>Create Salary Paycheck</button>
+    </form>
+   </div>
+   <div id="officePayrollSchedules" class="hidden">
+    <form id="officePayrollScheduleForm" class="panel office-payroll-filter">
+     <div class="field"><label for="officeScheduleGroup">Pay group</label><select id="officeScheduleGroup" name="group"></select></div>
+     <fieldset class="payroll-tax-group" id="officeScheduleFields" disabled>
+      <legend>Pay schedule</legend>
+      <div class="field"><label for="officeScheduleFrequency">Frequency</label><select id="officeScheduleFrequency" name="frequency"></select></div>
+      <div class="field" id="officeScheduleAnchor"><label for="officeScheduleStart">Start date of a known pay period</label><input id="officeScheduleStart" name="reference_start" type="date" min="2020-01-01" max="2100-12-31"></div>
+      <div class="field" id="officeScheduleOffset"><label for="officeScheduleLag">Days from period end to payday</label><input id="officeScheduleLag" name="payday_offset" type="number" min="0" max="31" step="1"></div>
+      <p id="officeScheduleExample" class="muted"></p>
+      <button class="primary-btn" type="submit">Save Pay Schedule</button>
+     </fieldset>
+     <p id="officeScheduleStatus" class="muted" role="status"></p>
     </form>
    </div>
    <div id="officePayrollStubs" class="hidden">
@@ -2153,6 +2170,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
       <p class="muted" id="companySettlementLoadStatus" role="status"></p>
       <div class="field"><label for="companyPayrollDriver">Company Driver</label><select id="companyPayrollDriver"></select></div>
       <div class="office-payroll-date-range">
+       <div class="field" hidden><label for="companyScheduledPeriod">Scheduled pay period</label><select id="companyScheduledPeriod"></select></div>
        <div class="field"><label for="companyStatementStart">Start date</label><input id="companyStatementStart" type="date" required></div>
        <div class="field"><label for="companyStatementEnd">End date</label><input id="companyStatementEnd" type="date" required></div>
       </div>
@@ -2820,8 +2838,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./preview/mechanic/mechanic-email.js?v=attachment-1"></script>
 <script src="./preview/mechanic/mechanic-workspace.js?v=tryout-1"></script>
 <script src="./preview/mechanic/mechanic-invoices.js?v=work-order-flow-1"></script>
-<script src="./payroll-tax-preview.js?v=kansas-k4-1"></script>
-<script src="./company-driver-tools.js?v=employee-access-1-settlement-pdf-1"></script>
+<script src="./payroll-schedules.js?v=1"></script>
+<script src="./payroll-tax-preview.js?v=pay-schedules-1"></script>
+<script src="./company-driver-tools.js?v=pay-schedules-1"></script>
 <script src="./company-messages.js?v=top-nav-1"></script>
 <script src="./driver-document-scan.js?v=1"></script>
 <script src="./driver-paperwork.js?v=document-scan-1"></script>
@@ -2845,7 +2864,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./office-tools.js?v=site-split-1"></script>
 <script src="./employee-access.js?v=1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
-<script src="./office-payroll.js?v=salary-stubs-1"></script>
+<script src="./office-payroll.js?v=pay-schedules-1"></script>
 <script src="./owner-escrow.js?v=1"></script>
 <script src="./owner-settlement-records.js?v=quarterly-1"></script>
 <script src="./owner-settlement-import.js?v=preview-1"></script>
