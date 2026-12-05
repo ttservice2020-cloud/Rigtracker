@@ -32,6 +32,8 @@ const officeTools = (() => {
     (employee?.office_can_edit_employee_cards && !employee.password_required)));
   const canLinkProfiles = () => Boolean(employee?.office_is_official && employee.office_can_link_profiles && !employee.password_required);
   const fuelSettingsFleet = () => employee?.office_can_manage_fuel_settings && !employee.password_required ? employee.fleet_id : null;
+  const templateFleet = () => employee && !employee.password_required &&
+    ['official','assets','dispatch','hr','payments','payroll','settlements'].some(has) ? employee.fleet_id : null;
   const messagesAllowed = () => Boolean(employee && !employee.password_required && ['messages','dispatch','assets','policies'].some(has));
   const visible = (id, allowed) => byId(id).classList.toggle('hidden', !allowed);
   const displayName = row => [row.first_name,row.last_name].filter(Boolean).join(' ') || 'Office employee';
@@ -40,8 +42,7 @@ const officeTools = (() => {
     for (const tab of tabs) {
       const key = tab.dataset.officeTool;
       const available = key === 'review-issue' || key === 'hr' ? Boolean(employee && !employee.password_required)
-        : key === 'templates' ? Boolean(employee && !employee.password_required &&
-          ['official','assets','dispatch','hr','payments','payroll','settlements'].some(has))
+        : key === 'templates' ? Boolean(templateFleet())
         : key === 'office_messages' ? Boolean(employee && !employee.password_required)
         : key === 'profiles' ? employee?.office_can_manage_profiles || canEditEmployeeCards()
         : key === 'link-profiles' ? canLinkProfiles()
@@ -612,7 +613,7 @@ const officeTools = (() => {
   const routes = {
     'link-profiles':openProfileLink,'review-issue':()=>openReviewIssue(),
     hr:()=>hrTaxForms.open(employee.fleet_id),
-    templates:()=>templateMaker.open(employee.fleet_id),
+    templates:destination=>templateMaker.open(templateFleet(),destination),
     bol_payments:()=>fleetBolPayments.open(employee.fleet_id),
     office_messages:()=>fleetOfficeCommunications.open(),
     dispatch:()=>showOfficeDispatch('current'),drivers:()=>showOfficeDispatch('drivers'),
@@ -621,8 +622,13 @@ const officeTools = (() => {
     settlements:()=>companyDriverTools.openPayroll('Load Settlements'),safety:()=>companySafety.open(),
     hourly:openHourly,profiles:()=>{ showPage('officeProfilesPage'); return loadRoster('officeProfiles',employee.fleet_id); }
   };
-  for (const tab of tabs) tab.addEventListener('click',()=>{
+  for (const tab of tabs) tab.addEventListener('click',event=>{
     if (tab.classList.contains('hidden') || !employee) return;
+    if (tab.dataset.officeTool === 'templates') {
+      const choice = event.target.closest('button[data-template-destination]');
+      if (choice) void routes.templates(choice.dataset.templateDestination);
+      return;
+    }
     const open = routes[tab.dataset.officeTool];
     if (open) void open();
     else notAvailable(tab.firstChild.textContent.trim());
@@ -653,5 +659,5 @@ const officeTools = (() => {
     renderTools();
   }
 
-  return { has,canLinkProfiles,fuelSettingsFleet,readEmployee,setEmployee,refreshEmployee,messagesAllowed,openDashboard,openReviewIssue,dispatchFleet,equipmentFleet,dispatchAccess,loadRoster,updateCreateAccess,clockStatus,updateClock,reset };
+  return { has,canLinkProfiles,fuelSettingsFleet,templateFleet,readEmployee,setEmployee,refreshEmployee,messagesAllowed,openDashboard,openReviewIssue,dispatchFleet,equipmentFleet,dispatchAccess,loadRoster,updateCreateAccess,clockStatus,updateClock,reset };
 })();

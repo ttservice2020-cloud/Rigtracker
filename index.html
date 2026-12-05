@@ -600,7 +600,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <link rel="stylesheet" href="./annual-dot-inspections.css?v=work-orders-1">
 <link rel="stylesheet" href="./driver-app.css?v=top-nav-1">
 <link rel="stylesheet" href="./office-tools.css?v=withholding-forms-1">
-<link rel="stylesheet" href="./template-maker.css?v=1">
+<link rel="stylesheet" href="./template-maker.css?v=2">
 </head>
 <body>
 <div id="appTop">
@@ -656,7 +656,16 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
    <button type="button" data-fleet-page="mechanicWorkspacePage" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button>
    <button type="button" id="fleetCompanyRecordsOpen" aria-haspopup="dialog" aria-controls="fleetCompanyRecordsDialog">Company Records</button>
    <button type="button" data-fleet-page="hrTaxFormsPage" onclick="showFleetSection('hr')">HR</button>
-   <button type="button" data-fleet-page="fleetTemplateMakerPage" onclick="templateMaker.open(adminFleetId)">Template Maker</button>
+   <details class="fleet-admin-menu" id="fleetTemplateMakerMenu">
+    <summary>Template Maker</summary>
+    <div class="fleet-admin-menu-items">
+     <button type="button" onclick="templateMaker.open(adminFleetId,'all')">All Templates</button>
+     <button type="button" onclick="templateMaker.open(adminFleetId,'leasing')">Leasing</button>
+     <button type="button" onclick="templateMaker.open(adminFleetId,'invoices')">Invoices</button>
+     <button type="button" onclick="templateMaker.open(adminFleetId,'contracts')">Contracts</button>
+     <button type="button" onclick="templateMaker.open(adminFleetId,'forms')">Other Forms</button>
+    </div>
+   </details>
   </div>
  </nav>
 </div>
@@ -2390,7 +2399,16 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
     <div class="fleet-tools-grid">
      <button type="button" class="card fleet-tool hidden" data-office-tool="profiles">Employee Profiles</button>
      <button type="button" class="card fleet-tool hidden" data-office-tool="hr">HR</button>
-     <button type="button" class="card fleet-tool hidden" id="officeTemplateMakerButton" data-office-tool="templates">Template Maker</button>
+     <details class="fleet-admin-menu hidden" id="officeTemplateMakerMenu" data-office-tool="templates">
+      <summary>Template Maker</summary>
+      <div class="fleet-admin-menu-items">
+       <button type="button" data-template-destination="all">All Templates</button>
+       <button type="button" data-template-destination="leasing">Leasing</button>
+       <button type="button" data-template-destination="invoices">Invoices</button>
+       <button type="button" data-template-destination="contracts">Contracts</button>
+       <button type="button" data-template-destination="forms">Other Forms</button>
+      </div>
+     </details>
      <button type="button" class="card fleet-tool hidden" data-office-tool="payroll" id="companyOfficePayrollButton"><span class="payroll-label">Payroll</span></button>
      <button type="button" class="card fleet-tool hidden" data-office-tool="settlements">Load Settlements</button>
      <button type="button" class="card fleet-tool hidden" data-office-tool="hourly">Hourly Time</button>
@@ -2411,13 +2429,16 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   </div>
  </section>
  <section class="page fleet-account-page" id="fleetTemplateMakerPage">
-  <div class="page-head">
-   <h1>Template Maker</h1>
+  <header class="page-head">
+   <div>
+    <button type="button" class="back" id="fleetTemplateMakerBack">Back to Dashboard</button>
+    <h1>Template Maker</h1>
+   </div>
    <div class="tm-actions">
     <button type="button" class="outline" id="fleetTemplateMakerRefresh">Refresh</button>
     <button type="button" class="primary-btn" id="fleetTemplateMakerNew" hidden>New Template</button>
    </div>
-  </div>
+  </header>
   <p class="muted" id="fleetTemplateMakerStatus" role="status"></p>
   <div class="tm-stack" id="fleetTemplateMakerBody"></div>
  </section>
@@ -2856,9 +2877,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </dialog>
 <script src="./employee-card.js?v=1"></script>
 <script src="./fleet-live-view.js?v=site-split-1"></script>
-<script src="./office-tools.js?v=template-maker-1"></script>
+<script src="./office-tools.js?v=template-maker-2"></script>
 <script src="./template-definition.js?v=1"></script>
-<script src="./template-maker.js?v=1"></script>
+<script src="./template-maker.js?v=2"></script>
 <script src="./employee-access.js?v=1"></script>
 <script src="./auth-clock-reminder.js?v=1"></script>
 <script src="./office-payroll.js?v=pay-schedules-1"></script>
@@ -2971,7 +2992,6 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
   const workspace=document.getElementById('mechanicWorkspacePage');
   document.getElementById('mechanicInvoicesButton').setAttribute('aria-current',page===workspace.id&&['Invoices','Invoice Template'].includes(workspace.dataset.section)?'page':'false');
  }
- document.getElementById('officeTemplateMakerButton').setAttribute('aria-current',role==='employee'&&page==='fleetTemplateMakerPage'?'page':'false');
  employeeNavTop.classList.toggle('hidden',role!=='employee'&&!profileReady);
 }
 const accountLabels={driver:'Owner Op',company:'Company Driver',fleet:'Fleet Admin',employee:'Office',mechanic:'Mechanic',platform_owner:'Platform Owner'};
@@ -3129,10 +3149,17 @@ async function openSignedInApp(user){
   if(!siteSplitView.isPane)startFleetPresenceTimer(loadFleetOnlineCount,30000);
   showFleetSection('dashboard');
   await loadFleetAdmin(!siteSplitView.isPane);
-  if(currentUser===user)void fleetOfficeCommunications.refreshNotifications();
+  if(currentUser===user){
+   void fleetOfficeCommunications.refreshNotifications();
+   void templateMaker.openRequested();
+  }
   return;
  }
- if(accountType==='employee'){await loadEmployeeAccount();return}
+ if(accountType==='employee'){
+  await loadEmployeeAccount();
+  if(currentUser===user)void templateMaker.openRequested();
+  return;
+ }
  if(accountType==='company'||accountType==='mechanic'){
   await openOwnRigTrackerProfile({openLoads:accountType==='company'&&rigTrackerApp.launchedAsApp()});
   return;
@@ -3611,7 +3638,8 @@ const fleetAdminNav=document.getElementById('fleetAdminNav');
 const fleetAdminNavRow=document.getElementById('fleetAdminNavRow');
 const ownerOpTop=document.getElementById('ownerOpTop');
 const ownerOpNav=document.getElementById('ownerOpNav');
-const fleetAdminMenus=[...fleetAdminNav.querySelectorAll('details'),...ownerOpNav.querySelectorAll('details')];
+const officeTemplateMakerMenu=document.getElementById('officeTemplateMakerMenu');
+const fleetAdminMenus=[...fleetAdminNav.querySelectorAll('details'),...ownerOpNav.querySelectorAll('details'),officeTemplateMakerMenu];
 function syncOwnerOpNav(page=document.querySelector('.page.active')?.id){
  const visible=Boolean(currentUser&&accountTypeFor(currentUser)==='driver'&&page&&page!=='rigTrackerPasswordPage');
  ownerOpTop.classList.toggle('hidden',!visible);
@@ -3678,12 +3706,12 @@ function handleFleetMenuKeydown(event){
  closeFleetAdminMenus();
  menu.querySelector('summary').focus();
 }
-for(const container of [fleetAdminNav,fleetDashboardActions,ownerOpNav]){
+for(const container of [fleetAdminNav,fleetDashboardActions,ownerOpNav,officeTemplateMakerMenu]){
  container.addEventListener('click',handleFleetMenuClick);
  container.addEventListener('keydown',handleFleetMenuKeydown);
 }
 document.addEventListener('click',event=>{
- if(!fleetAdminNav.contains(event.target)&&!fleetMessagingMenu.contains(event.target))closeFleetAdminMenus();
+ if(!fleetAdminNav.contains(event.target)&&!fleetMessagingMenu.contains(event.target)&&!officeTemplateMakerMenu.contains(event.target))closeFleetAdminMenus();
 });
 const fleetTools={
  "settlements":{"title":"Pay Settlements","status":"Fleet settlement entry and export are coming later."},

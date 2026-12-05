@@ -1,10 +1,26 @@
-#fleetTemplateMakerPage {
-  max-width: 1180px;
-  margin-inline: auto;
+#appTop:has(+ main #fleetTemplateMakerPage.active) { display: none; }
+main:has(#fleetTemplateMakerPage.active) {
+  max-width: none;
+  min-height: 100dvh;
+  padding: clamp(12px,2.5vw,32px) clamp(12px,3vw,48px);
 }
+#appScreen.site-split:has(> #fleetTemplateMakerPage.active) { display: block; }
+#appScreen.site-split:has(> #fleetTemplateMakerPage.active) > :is(#siteSplitDivider,#siteSplitCompanion) { display: none; }
+#employeeNavRow #officeTemplateMakerMenu:not(.hidden) {
+  position: static;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+#fleetTemplateMakerMenu .fleet-admin-menu-items,
+#officeTemplateMakerMenu .fleet-admin-menu-items { inset-inline: auto 0; }
+#fleetTemplateMakerPage { max-width: none; }
 #fleetTemplateMakerPage [hidden] { display: none !important; }
 #fleetTemplateMakerPage h2, #fleetTemplateMakerPage h3, #fleetTemplateMakerPage p { margin: 0; }
 #fleetTemplateMakerPage .page-head { margin-bottom: 16px; }
+#fleetTemplateMakerPage .page-head h1 { margin-block: 8px 0; }
 #fleetTemplateMakerPage .panel { margin: 0; }
 #fleetTemplateMakerStatus { min-height: 1.5em; margin-block: 0 12px !important; }
 #fleetTemplateMakerStatus:empty { min-height: 0; margin-block: 0 !important; }
@@ -61,5 +77,7 @@
 .tm-file-value { overflow-wrap: anywhere; white-space: pre-wrap; }
 .tm-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 560px) {
+  #fleetTemplateMakerMenu .fleet-admin-menu-items,
+  #officeTemplateMakerMenu .fleet-admin-menu-items { inset-inline: 0; width: auto; }
   .tm-width-half, .tm-width-third { grid-column: span 6; }
 }

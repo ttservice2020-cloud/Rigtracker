@@ -6,6 +6,7 @@ const templateMaker = (() => {
   const status = document.getElementById('fleetTemplateMakerStatus');
   const newButton = document.getElementById('fleetTemplateMakerNew');
   const refreshButton = document.getElementById('fleetTemplateMakerRefresh');
+  const backButton = document.getElementById('fleetTemplateMakerBack');
   const pageSize = 50;
   let fieldCount = 0;
   let session;
@@ -83,6 +84,7 @@ const templateMaker = (() => {
 
   function reset() {
     session = null;
+    setAddress(null);
     body.replaceChildren();
     message();
   }
@@ -92,7 +94,13 @@ const templateMaker = (() => {
     const nav = node('nav', null, 'tm-destinations');
     nav.setAttribute('aria-label', 'Template destinations');
     for (const [key, label] of [['all','All Templates'], ...Object.entries(destinations)]) {
-      const tab = button(label, () => { context.destination = key; catalogue(context); });
+      const tab = button(label, () => {
+        context.destination = key;
+        setAddress(key);
+        catalogue(context);
+        navFocus(key);
+      });
+      tab.dataset.destination = key;
       tab.setAttribute('aria-pressed', String(key === context.destination));
       nav.append(tab);
     }
@@ -108,6 +116,11 @@ const templateMaker = (() => {
     }
     body.append(nav,cards);
     if (!templates.length && !context.loading) cards.append(node('p', 'No templates in this destination.', 'muted'));
+  }
+
+  function navFocus(destination) {
+    [...body.querySelectorAll('.tm-destinations button')].find(button => button.dataset.destination === destination)
+      ?.focus({preventScroll:true});
   }
 
   async function reload(context) {
@@ -128,13 +141,56 @@ const templateMaker = (() => {
     } finally { context.loading = false; }
   }
 
-  function open(fleet) {
+  function setAddress(destination, push = false) {
+    const url = new URL(window.location.href);
+    if (!['https:', 'http:'].includes(url.protocol)) return;
+    const present = url.searchParams.has('templates');
+    if (destination === null) url.searchParams.delete('templates');
+    else url.searchParams.set('templates',destination);
+    if (url.href === window.location.href) return;
+    const state = {...window.history.state};
+    if (destination === null) delete state.templateMaker;
+    if (push && !present) window.history.pushState({...state,templateMaker:true},'',url);
+    else window.history.replaceState(state,'',url);
+  }
+
+  function open(fleet, destination = 'all') {
     if (!currentUser) return;
     if (!fleet) { showToast('Choose a fleet before opening Template Maker.'); return; }
-    const context = session = {fleet, user:currentUser, manage:manageTemplates(), destination:'all', templates:[]};
+    const selected = Object.hasOwn(destinations,destination) ? destination : 'all';
+    const context = session = {fleet, user:currentUser, manage:manageTemplates(), destination:selected, templates:[]};
+    setAddress(selected,true);
+    backButton.textContent = accountTypeFor(currentUser) === 'fleet' ? 'Back to Fleet' : 'Back to Office';
     showPage('fleetTemplateMakerPage');
+    backButton.focus({preventScroll:true});
     return reload(context);
   }
+
+  function openRequested() {
+    const destination = new URLSearchParams(window.location.search).get('templates');
+    if (destination === null || !currentUser) return;
+    const role = accountTypeFor(currentUser);
+    const fleet = role === 'fleet' ? adminFleetId : role === 'employee' ? officeTools.templateFleet() : null;
+    if (fleet) return open(fleet,destination);
+  }
+
+  function returnToDashboard() {
+    const fleet = accountTypeFor(currentUser) === 'fleet';
+    reset();
+    if (fleet) showFleetSection('dashboard');
+    else officeTools.openDashboard();
+    document.querySelector(fleet ? '#fleetTemplateMakerMenu summary' : '#officeTemplateMakerMenu summary')
+      ?.focus({preventScroll:true});
+  }
+
+  backButton.addEventListener('click', () => {
+    if (window.history.state?.templateMaker) window.history.back();
+    else returnToDashboard();
+  });
+  window.addEventListener('popstate', () => {
+    if (new URLSearchParams(window.location.search).has('templates')) void openRequested();
+    else if (session && page.classList.contains('active')) returnToDashboard();
+  });
 
   function move(list, index, offset) {
     const destination = index + offset;
@@ -629,5 +685,5 @@ const templateMaker = (() => {
 
   newButton.addEventListener('click', () => { if (session && active(session)) edit(session); });
   refreshButton.addEventListener('click', () => { if (session && active(session)) void reload(session); });
-  return { open, reset };
+  return { open, openRequested, reset };
 })();
