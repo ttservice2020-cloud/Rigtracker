@@ -1,0 +1,117 @@
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-size: 0.9375rem;
+}
+.legal-links a {
+  color: #a9d2ff;
+  text-underline-offset: 0.2em;
+}
+.legal-links a:hover,
+.legal-links a[aria-current="page"] {
+  color: #f2f7ff;
+}
+.legal-links a:focus-visible,
+.legal-document a:focus-visible,
+.legal-brand:focus-visible {
+  outline: 2px solid #70b9ff;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.login-card .legal-links {
+  justify-content: center;
+  margin-top: 16px;
+}
+#accountSettingsDialog .legal-links {
+  margin-top: 16px;
+}
+
+.legal-page {
+  margin: 0;
+  color-scheme: dark;
+  background: #080e18;
+  color: #edf4fc;
+  font-family: system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.legal-page * {
+  box-sizing: border-box;
+}
+.legal-shell {
+  width: min(calc(100% - 32px), 56rem);
+  margin-inline: auto;
+}
+.legal-header {
+  border-bottom: 1px solid #27405b;
+  background: #101b2a;
+}
+.legal-header .legal-shell {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  padding-block: 12px;
+}
+.legal-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #edf4fc;
+  text-decoration: none;
+  font-weight: 700;
+}
+.legal-brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+.legal-document {
+  margin-block: clamp(20px, 5vw, 52px) 48px;
+  padding: clamp(20px, 4.5vw, 44px);
+  border: 1px solid #27405b;
+  border-radius: 14px;
+  background: #101b2a;
+}
+.legal-document h1,
+.legal-document h2 {
+  line-height: 1.25;
+  color: #f3f7fd;
+}
+.legal-document h1 {
+  font-size: clamp(1.9rem, 5vw, 2.75rem);
+  margin: 0;
+}
+.legal-document h2 {
+  font-size: 1.25rem;
+  margin: 1.6em 0 0.45em;
+}
+.legal-document p,
+.legal-document ul {
+  max-width: 74ch;
+  margin: 0.65em 0;
+}
+.legal-document ul {
+  padding-inline-start: 1.5rem;
+}
+.legal-document li + li {
+  margin-top: 0.5rem;
+}
+.legal-document .legal-date {
+  color: #b4c9df;
+  font-size: 0.9375rem;
+  margin-bottom: 1.25rem;
+}
+.legal-document a {
+  color: #a9d2ff;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .legal-header .legal-shell {
+    gap: 6px 20px;
+  }
+}
