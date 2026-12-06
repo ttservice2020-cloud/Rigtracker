@@ -179,7 +179,7 @@ const companyMessaging = (() => {
   function crew() {
     if (personal()) return null;
     if (data?.staff_fleet) return data.staff_fleet;
-    if (mechanicFleet) return { id: mechanicFleet, scope: teamChannels };
+    if (mechanicFleet) return { id: mechanicFleet, scope: data.mechanic_channels?.[mechanicFleet] ?? teamChannels };
     return null;
   }
 
@@ -392,6 +392,13 @@ const companyMessaging = (() => {
       const contactFleet = viewing && !personal() && (result.staff_fleet?.id || selectedFleet);
       const contactRows = contactFleet ? await rpc('contacts',contactFleet) : null;
       if (user !== currentUser || listRequest !== request) return;
+      if (selected && accountTypeFor(user) === 'mechanic' && !result.staff_fleet) {
+        const scope = result.mechanic_channels?.[selected.fleet_id] ?? (fleets.includes(selected.fleet_id) ? teamChannels : []);
+        if (!scope.includes(selected.kind)) {
+          closeThread();
+          byId('companyMessageHistory').replaceChildren();
+        }
+      }
       data = result;
       contacts = contactRows;
       mechanicFleet = selectedFleet;

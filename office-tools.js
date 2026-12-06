@@ -659,5 +659,5 @@ const officeTools = (() => {
     renderTools();
   }
 
-  return { has,canLinkProfiles,fuelSettingsFleet,templateFleet,readEmployee,setEmployee,refreshEmployee,messagesAllowed,openDashboard,openReviewIssue,dispatchFleet,equipmentFleet,dispatchAccess,loadRoster,updateCreateAccess,clockStatus,updateClock,reset };
+  return { has,canLinkProfiles,openProfileLink,fuelSettingsFleet,templateFleet,readEmployee,setEmployee,refreshEmployee,messagesAllowed,openDashboard,openReviewIssue,dispatchFleet,equipmentFleet,dispatchAccess,loadRoster,updateCreateAccess,clockStatus,updateClock,reset };
 })();

@@ -10,6 +10,19 @@ const linkKeyFormat=/^(?:[A-Z0-9]{6}|[A-F0-9]{20})$/;
 const cleanLinkKey=value=>value.replace(/[\s-]/g,'').toUpperCase();
 const linkExpiryFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
 
+function accountLinkSettingsAvailable(role){
+ return ['fleet','company','driver','mechanic'].includes(role)||role==='employee'&&officeTools.canLinkProfiles();
+}
+
+document.getElementById('accountLinkSettings').addEventListener('click',()=>{
+ const role=accountTypeFor(currentUser);
+ if(!currentUser||!accountLinkSettingsAvailable(role))return;
+ document.getElementById('accountSettingsDialog').close();
+ if(role==='fleet')void showFleetSection('links');
+ else if(role==='employee')officeTools.openProfileLink();
+ else void openOwnRigTrackerProfile({focusLinks:true});
+});
+
 async function callFleetProfiles(action,fields={}){
  const {data,error}=await supabaseClient.functions.invoke('fleet-profile-links',{body:{action,...fields}});
  if(error){
@@ -53,7 +66,19 @@ async function loadFleetProfileLinks(){
    remove.className='outline';
    remove.textContent='Remove link';
    remove.addEventListener('click',()=>mutateFleetProfile(remove,'unlink',{profileId:profile.profile_id}));
-   row.insertCell().append(remove);
+   const actions=document.createElement('div');
+   actions.className='dispatch-actions';
+   row.insertCell().append(actions);
+   if(profile.profile_type==='mechanic'&&managesLinkFleet()){
+    const access=document.createElement('button');
+    access.type='button';
+    access.className='outline';
+    access.textContent='Edit access';
+    access.setAttribute('aria-label','Edit access for '+name);
+    access.addEventListener('click',()=>void mechanicLinkSettings.openAccess(fleetId,profile.profile_id,name));
+    actions.append(access);
+   }
+   actions.append(remove);
    return row;
   });
   body.replaceChildren(...rows);
@@ -289,7 +314,7 @@ document.getElementById('ownerMechanicLinkForm')?.addEventListener('submit',even
  void updateOwnerMechanicConnections('link',{link_key},event.currentTarget.querySelector('button[type="submit"]'));
 });
 
-async function openOwnRigTrackerProfile({openLoads=false}={}){
+async function openOwnRigTrackerProfile({openLoads=false,focusLinks=false}={}){
  const user=currentUser;
  const role=accountTypeFor(user);
  if(!user||!['company','driver','mechanic'].includes(role))return;
@@ -312,6 +337,7 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  document.getElementById('ownDriverTaxButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
  document.getElementById('mechanicMessagesButton')?.classList.toggle('hidden',role!=='mechanic');
  document.getElementById('mechanicInvoicesButton')?.classList.toggle('hidden',role!=='mechanic');
+ document.getElementById('mechanicSharedDocumentsButton')?.classList.toggle('hidden',role!=='mechanic');
  document.getElementById('profileDriverLoadsButton')?.classList.toggle('hidden',role!=='driver'&&!driver);
  title.textContent=role==='driver'?'RigTracker Profile':'My Profile';
  document.getElementById('rigTrackerProfileBack').classList.toggle('hidden',role!=='driver');
@@ -354,7 +380,7 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
  const linkAccess={
   company:'Linked fleets can assign loads and share team messages and settlements with you.',
   driver:'Linked fleets can assign loads to you.',
-  mechanic:'Linking gives you access to the fleet’s Dispatch, Maintenance, and Safety conversations.'
+  mechanic:'Your fleet link controls which conversations and inspections you can access and whether you can share documents.'
  };
  if(hasDriverWorkflow)void driverNotifications.prepare(user);
  else document.getElementById('driverPushSettings').classList.add('hidden');
@@ -383,6 +409,11 @@ async function openOwnRigTrackerProfile({openLoads=false}={}){
   const row=document.createElement('li');
   row.textContent=link.employee_number?link.fleet_id+' · Employee '+link.employee_number:link.fleet_id;
   linkedFleets.append(row);
+ }
+ if(focusLinks){
+  const control=document.getElementById(role==='driver'?'ownerMechanicLinkKey':'ownLinkKeyGenerate');
+  control.focus({preventScroll:true});
+  control.scrollIntoView({block:'center'});
  }
  if(hasDriverWorkflow&&driverNotifications.openRequestedPage())return;
  if(hasDriverWorkflow&&openLoads&&links.length&&document.getElementById('rigTrackerProfilePage').classList.contains('active')){

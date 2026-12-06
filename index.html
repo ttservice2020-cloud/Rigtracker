@@ -595,6 +595,9 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 .driver-pickup-info form{margin-top:8px}
 .driver-load-stops li[aria-current="step"]{border-color:#4c8dff;background:#13294a}
 #companySignupFields{border:0;padding:0;margin:0;min-inline-size:0}
+.mechanic-link-form{display:grid;gap:10px}
+.mechanic-link-form [hidden]{display:none!important}
+.mechanic-link-form fieldset{max-height:15rem;overflow:auto;border:1px solid #34506e;border-radius:8px}
 </style>
 <link rel="stylesheet" href="./dispatch.css?v=compact-tabs-1">
 <link rel="stylesheet" href="./annual-dot-inspections.css?v=work-orders-1">
@@ -1743,6 +1746,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
      <button class="outline hidden" id="mechanicMessagesButton" type="button" onclick="companyMessaging.open()">Messages</button>
      <button class="outline hidden" id="mechanicWorkspaceButton" type="button" onclick="mechanicWorkspace.open()">Work Orders</button>
      <button class="outline hidden" id="mechanicInvoicesButton" type="button" onclick="mechanicWorkspace.open('Invoices')">Invoices</button>
+     <button class="outline hidden" id="mechanicSharedDocumentsButton" type="button" onclick="mechanicWorkspace.open('Shared Documents')">Shared Documents</button>
      <button class="outline hidden" id="mechanicLedgerButton" type="button" onclick="mechanicWorkspace.open('Ledger')">Ledger</button>
      <button class="outline hidden" id="mechanicRecordsButton" type="button" onclick="mechanicWorkspace.open('Records')">Records</button>
      <button class="outline hidden" id="mechanicPartsButton" type="button" onclick="mechanicWorkspace.open('Parts')">Parts</button>
@@ -2483,6 +2487,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
  <p id="accountSettingsLogin"></p>
  <div class="dispatch-actions">
   <button type="button" class="outline" id="accountSettingsPasswordButton" onclick="changeAccountSettingsPassword()">Change password</button>
+  <button type="button" class="outline hidden" id="accountLinkSettings">Link Settings</button>
   <form method="dialog"><button type="submit" class="outline">Close</button></form>
  </div>
  <details class="hidden" id="accountMechanicTools">
@@ -2508,6 +2513,14 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
   <a href="./terms/" target="_blank" rel="noopener">Terms &amp; Agreements</a>
   <a href="./privacy/" target="_blank" rel="noopener">Privacy Notice</a>
  </nav>
+</dialog>
+<dialog class="office-profile-dialog" id="mechanicLinkDialog" aria-labelledby="mechanicLinkHeading">
+ <div class="office-profile-heading">
+  <h2 id="mechanicLinkHeading">Mechanic access</h2>
+  <form method="dialog"><button type="submit" class="outline">Close</button></form>
+ </div>
+ <p class="muted" id="mechanicLinkStatus" role="status"></p>
+ <div id="mechanicLinkBody"></div>
 </dialog>
 <dialog class="office-profile-dialog" id="accountReactivationDialog" aria-labelledby="accountReactivationTitle">
  <h2 id="accountReactivationTitle">Account pending deletion</h2>
@@ -2837,15 +2850,15 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./dispatch-zip-lookup.js?v=zip-timezone-1"></script>
 <script src="./hazmat-reference.js?v=1"></script>
 <script src="./dispatch-preview-lab-v2.js?v=site-split-2"></script>
-<script src="./linked-profiles.js?v=work-order-flow-1"></script>
+<script src="./linked-profiles.js?v=mechanic-link-settings-1"></script>
 <dialog class="office-profile-dialog annual-dot-dialog" id="annualDotDialog" aria-labelledby="annualDotDialogTitle">
  <div class="page-head"><h2 id="annualDotDialogTitle"></h2><button class="outline" id="annualDotDialogClose" type="button">Close</button></div>
  <div id="annualDotDialogContent"></div>
 </dialog>
 <div id="annualDotPrint"></div>
 <script src="./annual-dot-checklist.js?v=1"></script>
-<script src="./annual-dot-inspections.js?v=work-order-flow-1"></script>
-<script src="./fleet-truck-work-orders.js?v=1"></script>
+<script src="./annual-dot-inspections.js?v=mechanic-link-settings-1"></script>
+<script src="./fleet-truck-work-orders.js?v=mechanic-transfer-1"></script>
 <script src="./fleet-processing-sections.js?v=1"></script>
 <script src="./fleet-equipment.js?v=annual-dot-work-orders-1"></script>
 <script src="./payroll-tax-jurisdictions.js?v=2"></script>
@@ -2861,12 +2874,13 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 <script src="./payroll-tax-updates.js?v=1"></script>
 <script src="./report-pdf.js?v=live-invoice-visibility-1"></script>
 <script src="./mechanic-email.js?v=attachment-1"></script>
-<script src="./mechanic-workspace.js?v=work-order-flow-1"></script>
+<script src="./mechanic-link-settings.js?v=1"></script>
+<script src="./mechanic-workspace.js?v=mechanic-transfer-1"></script>
 <script src="./mechanic-invoices.js?v=work-order-flow-1"></script>
 <script src="./payroll-schedules.js?v=1"></script>
 <script src="./payroll-tax-preview.js?v=pay-schedules-1"></script>
 <script src="./company-driver-tools.js?v=pay-schedules-1"></script>
-<script src="./company-messages.js?v=top-nav-1"></script>
+<script src="./company-messages.js?v=mechanic-link-settings-1"></script>
 <script src="./driver-document-scan.js?v=1"></script>
 <script src="./driver-paperwork.js?v=document-scan-1"></script>
 <script src="./payroll-withholding-forms.js?v=document-scan-1"></script>
@@ -2886,7 +2900,7 @@ footer{text-align:center;color:#aaa;border-top:1px solid #777;padding:18px;margi
 </dialog>
 <script src="./employee-card.js?v=1"></script>
 <script src="./fleet-live-view.js?v=site-split-1"></script>
-<script src="./office-tools.js?v=template-maker-2"></script>
+<script src="./office-tools.js?v=mechanic-link-settings-1"></script>
 <script src="./template-definition.js?v=1"></script>
 <script src="./template-maker.js?v=2"></script>
 <script src="./employee-access.js?v=1"></script>
@@ -2967,7 +2981,7 @@ employeeNavRow.append(officeNavTools);
 document.getElementById('fleetEmployeePage').append(document.getElementById('officeNoTools'));
 const employeeProfileNavItems={
  company:['companyDriverProfileNav','profileDriverLoadsButton','ownDriverDocumentsButton','companyDriverPayButton','ownDriverTaxButton','companyDriverClockButton','companyDriverMessagesButton','companyDriverSafetyNav'],
- mechanic:['mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoicesButton','mechanicLedgerButton','mechanicRecordsButton','mechanicPartsButton']
+ mechanic:['mechanicMyProfileTab','mechanicMessagesButton','mechanicWorkspaceButton','mechanicInvoicesButton','mechanicSharedDocumentsButton','mechanicLedgerButton','mechanicRecordsButton','mechanicPartsButton']
 };
 const employeeProfileNavHomes=new Map(Object.values(employeeProfileNavItems).flat().map(id=>{
  const button=document.getElementById(id);
@@ -3000,6 +3014,7 @@ function syncEmployeeNav(page=document.querySelector('.page.active')?.id){
   document.getElementById('mechanicMyProfileTab').setAttribute('aria-current',page==='rigTrackerProfilePage'?'page':'false');
   const workspace=document.getElementById('mechanicWorkspacePage');
   document.getElementById('mechanicInvoicesButton').setAttribute('aria-current',page===workspace.id&&['Invoices','Invoice Template'].includes(workspace.dataset.section)?'page':'false');
+  document.getElementById('mechanicSharedDocumentsButton').setAttribute('aria-current',page===workspace.id&&workspace.dataset.section==='Shared Documents'?'page':'false');
  }
  employeeNavTop.classList.toggle('hidden',role!=='employee'&&!profileReady);
 }
@@ -3018,6 +3033,7 @@ function openAccountSettings(){
  if(!currentUser||signingOut||document.getElementById('rigTrackerPasswordPage').classList.contains('active'))return;
  const role=accountTypeFor(currentUser);
  document.getElementById('accountSettingsPasswordButton').classList.toggle('hidden',usingPreview);
+ document.getElementById('accountLinkSettings').classList.toggle('hidden',!accountLinkSettingsAvailable(role));
  const email=currentUser.email||'';
  document.getElementById('accountSettingsRole').textContent=accountLabels[role];
  document.getElementById('accountSettingsLogin').textContent=role==='employee'?email.replace(/@fleet-login\.rigtrackerpro\.com$/i,''):email;
@@ -3226,6 +3242,7 @@ async function signOut({remindClock=false,local=false}={}){
   resetLinkedProfileScreens();
   mechanicInvoices.reset();
   mechanicWorkspace.reset();
+  mechanicLinkSettings.reset();
   companyDriverTools.reset();
   companyMessaging.reset();
   driverLoadWorkflow.reset();

@@ -977,7 +977,11 @@ const mechanicWorkspace = (() => {
  async function inbox(){
   const v=generation, docs=await delivery('received');if(v!==generation)return;
   if(!docs.length)body.append(el('p','No shared documents.'));
-  for(const doc of docs){const card=await documentPanel(doc,true);if(v!==generation)return;body.append(card)}
+  for(const doc of docs){
+   const card=doc.kind==='fleet_work_order' ? mechanicLinkSettings.workOrderCard(doc) : await documentPanel(doc,true);
+   if(v!==generation)return;
+   body.append(card);
+  }
  }
  const renderers={'Work Orders':workOrders,Invoices:invoices,Records:records,Parts:()=>{},Assets:assets,Ledger:ledger,'Invoice Template':branding,'Shared Documents':inbox};
  async function openTab(tab, selected){

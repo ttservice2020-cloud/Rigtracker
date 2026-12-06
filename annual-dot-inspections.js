@@ -411,7 +411,7 @@ const annualDotInspections = (() => {
       if (mechanicRequest !== token || currentUser !== user) return;
       for (const unit of units) picker.append(new Option(label(unit.equipment_type)+' '+unit.unit_number+' · '+unit.fleet,unit.id));
       picker.disabled = !units.length;
-      status.textContent = units.length ? '' : 'No equipment found. Link your Mechanic profile to a fleet first.';
+      status.textContent = units.length ? '' : 'No equipment is available for annual DOT inspections. Check your fleet link or ask your Fleet Admin about access.';
     } catch (error) {
       if (mechanicRequest === token && currentUser === user) status.textContent = error.message || 'Could not load equipment.';
     }

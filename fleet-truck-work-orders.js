@@ -31,7 +31,14 @@ const fleetTruckWorkOrders = (() => {
     button.addEventListener('click',() => {
       if (active(view)) void annualDotInspections.openQueuedWorkOrder(order.equipment_id,order.report_id,host,() => read(view));
     });
-    card.append(details,button);
+    const send = element('button','Send to Mechanic','outline');
+    send.type = 'button';
+    send.addEventListener('click',() => {
+      if (active(view)) void mechanicLinkSettings.send(view.fleet,order);
+    });
+    const actions = element('div','','dispatch-actions');
+    actions.append(button,send);
+    card.append(details,actions);
     return card;
   }
 
