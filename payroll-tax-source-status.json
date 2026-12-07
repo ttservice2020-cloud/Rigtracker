@@ -1,7 +1,12 @@
 {
-  "checked_at": "2026-12-03T16:34:15+00:00",
+  "checked_at": "2026-12-07T15:15:52+00:00",
   "sources_checked": 66,
   "needs_review": [
+    {
+      "name": "USDA federal, state and local tax bulletin directory",
+      "url": "https://help.nfc.usda.gov/systems/TAXES/index.php",
+      "status": "changed"
+    },
     {
       "name": "Colorado DR 1098",
       "url": "https://tax.colorado.gov/sites/tax/files/documents/DR_1098_Colorado_Withholding_Worksheet_for_Employees.pdf",
@@ -20,6 +25,11 @@
     {
       "name": "Louisville Metro Form W-1 instructions",
       "url": "https://louisvilleky.gov/government/revenue-commission/w-1-tax-form-instructions",
+      "status": "unavailable"
+    },
+    {
+      "name": "California withholding rules",
+      "url": "https://edd.ca.gov/siteassets/files/pdf_pub_ctr/26methb.pdf",
       "status": "unavailable"
     },
     {
