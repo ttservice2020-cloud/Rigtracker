@@ -1,7 +1,12 @@
 {
-  "checked_at": "2026-12-07T15:15:52+00:00",
+  "checked_at": "2026-12-10T15:53:59+00:00",
   "sources_checked": 66,
   "needs_review": [
+    {
+      "name": "IRS Publication 15-T",
+      "url": "https://www.irs.gov/pub/irs-pdf/p15t.pdf",
+      "status": "changed"
+    },
     {
       "name": "USDA federal, state and local tax bulletin directory",
       "url": "https://help.nfc.usda.gov/systems/TAXES/index.php",
@@ -31,6 +36,21 @@
       "name": "California withholding rules",
       "url": "https://edd.ca.gov/siteassets/files/pdf_pub_ctr/26methb.pdf",
       "status": "unavailable"
+    },
+    {
+      "name": "Idaho withholding rules",
+      "url": "https://tax.idaho.gov/wp-content/uploads/pubs/EPB00744/EPB00744_07-23-2026.pdf",
+      "status": "changed"
+    },
+    {
+      "name": "New Mexico withholding rules",
+      "url": "https://realfile.tax.newmexico.gov/FYI-104.pdf",
+      "status": "changed"
+    },
+    {
+      "name": "Department of Labor unemployment rules by state",
+      "url": "https://oui.doleta.gov/unemploy/statelaws.asp",
+      "status": "changed"
     },
     {
       "name": "Kentucky unemployment wage base",
