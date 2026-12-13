@@ -46,24 +46,6 @@ const fleetBolPayments = (() => {
     return (load.return_load ? 'B-' : 'A-') + load.pro_number;
   }
 
-  async function downloadPaperwork(path, name) {
-    const scope = workspace;
-    if (!scope || !active(scope)) return;
-    try {
-      const { data, error } = await supabaseClient.storage.from('driver-load-documents').download(path);
-      if (!active(scope)) return;
-      if (error || !data) throw error || new Error();
-      const url = URL.createObjectURL(data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      if (active(scope)) showToast('Could not download the paperwork.');
-    }
-  }
-
   function loadRow(load) {
     const row = node('article', '', 'panel');
     const header = node('header', '', 'bol-load-header');
@@ -75,49 +57,17 @@ const fleetBolPayments = (() => {
     if (Number.isFinite(delivered)) dates.push('Delivered ' + deliveredDate.format(delivered));
     if (load.paid_on) dates.push('Paid ' + paidDate.format(Date.parse(load.paid_on)));
     if (dates.length) info.append(node('p', dates.join(' · '), 'muted'));
-    header.append(info);
-    if (!load.paid_on) header.append(button('Mark Paid', () => openPayment(load)));
-    row.append(header);
-
-    const details = node('div', '', 'bol-load-details');
-    const broker = node('section', '');
-    broker.append(node('h3', 'Broker'));
-    broker.append(node('p', load.broker_name || 'Broker name missing.', load.broker_name ? '' : 'muted'));
-    if (load.broker_load_number) broker.append(node('p', 'Broker load # ' + load.broker_load_number));
-    if (load.broker_phone) broker.append(node('p', load.broker_phone));
-    if (load.broker_email) broker.append(node('p', load.broker_email));
-    if (!load.broker_phone && !load.broker_email) broker.append(node('p', 'Contact details missing.', 'muted'));
-
-    const documents = node('section', '');
-    documents.append(node('h3', 'Paperwork'));
+    if (load.broker_name) info.append(node('p', load.broker_name));
     const scope = workspace;
-    if (load.rate_confirmation) documents.append(button('View Rate Confirmation', () => {
-      if (active(scope)) return dispatchRateConfirmation.open(load.rate_confirmation, supabaseClient, () => active(scope));
-    }));
-    else documents.append(node('p', 'Rate confirmation missing.', 'muted'));
-    if (load.paperwork.length) {
-      const paperwork = node('div', '', 'bol-paperwork');
-      if (load.paperwork.length > 1) documents.append(button('View BOLs and Delivery Proof',
-        () => driverLoadWorkflow.openDocument(load.paperwork.map(file => file.path), pro(load) + ' paperwork')));
-      load.paperwork.forEach((file, index) => {
-        const entry = node('div', '');
-        const label = file.kind === 'delivery' ? 'Proof of Delivery' : 'Signed BOL';
-        const context = [label, file.bol, file.company].filter(Boolean).join(' · ');
-        entry.append(node('strong', context));
-        const actions = node('div', '', 'dispatch-actions');
-        actions.append(button('View ' + label, () => driverLoadWorkflow.openDocument(file.path, pro(load) + ' ' + label)));
-        const extension = file.path.match(/\.([a-z0-9]+)$/i)?.[1] || 'pdf';
-        const fileName = pro(load) + '-' + (file.kind === 'delivery' ? 'POD' : 'BOL') + '-' + (index + 1) + '.' + extension;
-        actions.append(button('Download ' + label, () => void downloadPaperwork(file.path, fileName)));
-        entry.append(actions);
-        paperwork.append(entry);
-      });
-      documents.append(paperwork);
-    } else {
-      documents.append(node('p', 'No signed BOL or proof of delivery uploaded.', 'muted'));
-    }
-    details.append(broker, documents);
-    row.append(details);
+    const actions = node('div', '', 'dispatch-actions');
+    const view = button('View load', () => {
+      if (active(scope)) void loadProcessingDetail.open(load, pro(load), supabaseClient, scope.fleetId, () => active(scope));
+    });
+    view.setAttribute('aria-label', 'View load ' + pro(load));
+    actions.append(view);
+    if (!load.paid_on) actions.append(button('Mark Paid', () => openPayment(load)));
+    header.append(info, actions);
+    row.append(header);
     return row;
   }
 
@@ -270,6 +220,7 @@ const fleetBolPayments = (() => {
   });
 
   function reset() {
+    loadProcessingDetail.reset();
     workspace = null;
     request = null;
     cursor = null;

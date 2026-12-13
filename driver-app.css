@@ -110,3 +110,28 @@
  body.printing-driver-paperwork .driver-paperwork-photo{display:block;border-radius:0;overflow:visible}
  body.printing-driver-paperwork .driver-paperwork-photo img{margin:auto;max-height:245mm;object-fit:contain}
 }
+
+.paperwork-pdf-viewer{background:#122237;border:1px solid #36567c;border-radius:8px;padding:10px;min-width:0}
+.paperwork-pdf-viewer p{margin:5px 0 8px}
+.paperwork-pdf-controls{display:flex;flex-wrap:wrap;gap:8px}
+.paperwork-pdf-controls[hidden]{display:none}
+.paperwork-pdf-page canvas{display:block;width:100%;height:auto;max-width:58rem;margin:auto;background:#fff}
+.processing-load-dialog{width:min(54rem,calc(100% - 24px))}
+.processing-load-dialog h3{font-size:1rem}
+.processing-load-facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:5px 12px;margin:8px 0 14px}
+.processing-load-facts dt{font-weight:700}
+.processing-load-facts dd{margin:0;overflow-wrap:anywhere}
+.processing-load-stops{padding-left:24px}
+.processing-load-stops li{margin:6px 0 10px}
+.processing-load-stops li p{margin:3px 0}
+.processing-load-documents{margin-top:14px}
+.processing-attachments{border:1px solid #36567c;border-radius:8px;min-width:0;margin:6px 0;padding:0 10px}
+.processing-attachments legend{padding:0 6px;font-weight:650}
+.processing-attachment{display:flex;justify-content:space-between;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 0}
+.processing-attachment + .processing-attachment{border-top:1px solid #36567c}
+.processing-attachment label{display:flex;align-items:flex-start;gap:6px;overflow-wrap:anywhere}
+.processing-attachment input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.processing-attachment .dispatch-actions{margin:0}
+.processing-attachment-preview{display:grid;gap:7px}
+.processing-attachment-preview button{justify-self:start}
+.processing-attachment-preview > img{max-width:100%;height:auto}

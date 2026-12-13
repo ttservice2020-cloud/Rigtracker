@@ -33,6 +33,7 @@ const driverPaperwork = (() => {
   function release() {
     if (!session) return;
     session.cancelScan?.();
+    for (const preview of session.pdfPreviews) preview.close();
     session.urls.forEach(url => URL.revokeObjectURL(url));
     document.body.classList.remove('printing-driver-paperwork');
     session = null;
@@ -59,7 +60,7 @@ const driverPaperwork = (() => {
     const body = element('div');
     content.append(header, body);
     dialog.replaceChildren(content);
-    const view = { body, urls: new Set() };
+    const view = { body, urls: new Set(), pdfPreviews: [] };
     session = view;
     dialog.showModal();
     dialog.scrollTop = 0;
@@ -590,7 +591,7 @@ const driverPaperwork = (() => {
     }, 'image/jpeg', 0.88));
   }
 
-  async function scanPhoto(url) {
+  async function photoCanvas(url) {
     const img = new Image();
     img.src = url;
     await img.decode();
@@ -602,6 +603,12 @@ const driverPaperwork = (() => {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
+  async function scanPhoto(url) {
+    const canvas = await photoCanvas(url);
+    const context = canvas.getContext('2d');
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
     for (let index = 0; index < pixels.data.length; index += 4) {
       const gray = pixels.data[index] * 0.299 + pixels.data[index + 1] * 0.587 + pixels.data[index + 2] * 0.114;
@@ -629,20 +636,36 @@ const driverPaperwork = (() => {
     return pdfLibrary;
   }
 
+  async function embedPdfPhoto(pdf, {scan,original,mime}) {
+    if (scan || mime === 'image/jpeg') return pdf.embedJpg(await (scan || original).arrayBuffer());
+    if (mime === 'image/png') return pdf.embedPng(await original.arrayBuffer());
+    if (!mime?.startsWith('image/')) throw new Error('This attachment cannot be converted to PDF.');
+    const url = URL.createObjectURL(original);
+    try {
+      return await pdf.embedJpg(await (await blobJpeg(await photoCanvas(url))).arrayBuffer());
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   async function buildPdf(files) {
     const PDFDocument = await loadPdfLibrary();
     const pdf = await PDFDocument.create();
-    for (const { mime, original, scan } of files) {
-      if (mime === 'application/pdf') {
-        const source = await PDFDocument.load(new Uint8Array(await original.arrayBuffer()));
-        for (const page of await pdf.copyPages(source, source.getPageIndices())) pdf.addPage(page);
-        continue;
+    for (const file of files) {
+      try {
+        if (file.mime === 'application/pdf') {
+          const source = await PDFDocument.load(await file.original.arrayBuffer());
+          for (const page of await pdf.copyPages(source, source.getPageIndices())) pdf.addPage(page);
+          continue;
+        }
+        const image = await embedPdfPhoto(pdf, file);
+        const page = pdf.addPage(image.width > image.height ? [792, 612] : [612, 792]);
+        const { width, height } = image.scaleToFit(page.getWidth() - 48, page.getHeight() - 48);
+        page.drawImage(image, { x: (page.getWidth() - width) / 2, y: (page.getHeight() - height) / 2, width, height });
+      } catch (error) {
+        if (file.label) throw new Error('Could not include ' + file.label + ' in the PDF.', {cause:error});
+        throw error;
       }
-      if (!scan) throw new Error('A photo can’t be converted to PDF on this device. You can still download the originals.');
-      const image = await pdf.embedJpg(new Uint8Array(await scan.arrayBuffer()));
-      const page = pdf.addPage(image.width > image.height ? [792, 612] : [612, 792]);
-      const { width, height } = image.scaleToFit(page.getWidth() - 48, page.getHeight() - 48);
-      page.drawImage(image, { x: (page.getWidth() - width) / 2, y: (page.getHeight() - height) / 2, width, height });
     }
     return new Blob([await pdf.save()], { type: 'application/pdf' });
   }
@@ -688,10 +711,9 @@ const driverPaperwork = (() => {
           page.append(photo(scan ? objectUrl(view, scan) : url, 'Page ' + (index + 1),
             'This photo can be downloaded to view on your device.'));
         } else if (mime === 'application/pdf') {
-          const preview = element('iframe', '', 'driver-paperwork-pdf');
-          preview.title = 'Original PDF ' + (index + 1);
-          preview.src = url;
-          page.append(preview);
+          const preview = paperworkPdfViewer.open(original, 'Original PDF ' + (index + 1));
+          view.pdfPreviews.push(preview);
+          page.append(preview.element);
         }
         page.append(originalLink);
         pages.append(page);
@@ -709,22 +731,26 @@ const driverPaperwork = (() => {
       download.download = fileNameBase + '.pdf';
       actions.append(download);
       if (!photosOnly) {
-        const frame = element('iframe', '', 'driver-paperwork-print-frame');
-        frame.title = 'Printable paperwork';
-        frame.setAttribute('aria-hidden', 'true');
-        frame.tabIndex = -1;
+        let printFrame;
         const printPdf = button('Print', () => {
-          try {
-            frame.contentWindow.focus();
-            frame.contentWindow.print();
-          } catch {
-            status.textContent = 'Open the downloaded PDF to print it.';
-          }
+          printFrame?.remove();
+          const frame = element('iframe', '', 'driver-paperwork-print-frame');
+          printFrame = frame;
+          frame.title = 'Printable paperwork';
+          frame.setAttribute('aria-hidden', 'true');
+          frame.tabIndex = -1;
+          frame.addEventListener('load', () => {
+            if (!current()) return;
+            try {
+              frame.contentWindow.focus();
+              frame.contentWindow.print();
+            } catch {
+              status.textContent = 'Open the downloaded PDF to print it.';
+            }
+          }, {once:true});
+          frame.src = pdfUrl;
+          view.body.append(frame);
         });
-        printPdf.disabled = true;
-        frame.addEventListener('load', () => { printPdf.disabled = false; }, { once: true });
-        frame.src = pdfUrl;
-        view.body.append(frame);
         actions.prepend(printPdf);
       }
       status.textContent = '';
@@ -734,5 +760,5 @@ const driverPaperwork = (() => {
     }
   }
 
-  return { edit, upload, open, close, loadPdfLibrary, captureDocument, scanImage: file => scannedPages.get(file) };
+  return { edit, upload, open, close, loadPdfLibrary, buildPdf, captureDocument, scanImage: file => scannedPages.get(file) };
 })();
