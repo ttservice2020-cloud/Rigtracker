@@ -2,7 +2,7 @@ const payrollTaxDeductions = (() => {
   'use strict';
 
   const sources = {
-    federalUnemployment:'https://www.irs.gov/publications/p15',
+    federalUnemployment:'https://www.irs.gov/taxtopics/tc759',
     stateUnemployment:'https://oui.doleta.gov/unemploy/statelaws.asp',
     garnishment:'https://www.dol.gov/agencies/whd/fact-sheets/30-cppa/'
   };

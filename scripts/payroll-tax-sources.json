@@ -2,6 +2,11 @@
   {
     "name": "IRS Publication 15-T",
     "url": "https://www.irs.gov/pub/irs-pdf/p15t.pdf",
+    "sha256": "5479773e0a48a8c68ccd435dd2bfb341bdbb94024fca07b3af07f273d22aed58"
+  },
+  {
+    "name": "IRS Publication 15-T (2026 archive)",
+    "url": "https://www.irs.gov/pub/irs-prior/p15t--2026.pdf",
     "sha256": "31b3e2428628e8d2e40f6266c2c8f1b9b0b6ccd24607895f9b3be3d9d306d3fb"
   },
   {

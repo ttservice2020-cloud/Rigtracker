@@ -70,7 +70,27 @@ assert.equal(deductions(1000,{state:'MA',elections:{maAllowances:1,maHead:0,maBl
 assert.equal(deductions(1000,{state:'MA',elections:{maAllowances:1,maHead:0,maBlind:0}})[1],null);
 assert.deepEqual(deductions(2000,{}, {socialSecurityYtd:184200,medicareYtd:199500}).slice(3),[18.60,29,13.50]);
 assert.deepEqual(estimate(2000,{}, {socialSecurityYtd:184200,medicareYtd:199500}).employer.map(r=>r.amount),[18.60,29]);
-assert.deepEqual(deductions(2000,{}, {date:'2027-01-01', periodStartsOn:'2026-12-22'}),[null,null,null,null,null,null]);
+// The pay date selects the withholding year even when the period starts in 2026.
+const nextYear = {date:'2027-01-01', periodStartsOn:'2026-12-22'};
+assert.deepEqual(deductions(2000,{},nextYear),[264.80,null,0,124,29,0]);
+assert.equal(deductions(1000,{state:'TX'},nextYear)[1],0);
+assert.equal(deductions(1000,{locality:'lexington'},nextYear)[2],null);
+assert.equal(deductions(1000,{federalForm:'exempt'},nextYear)[0],null);
+assert.equal(deductions(1000,{federalForm:'exempt',federalExemptYear:2027},nextYear)[0],0);
+assert.equal(deductions(1000,{federalForm:'legacy',legacyAllowances:2},nextYear)[0],76.77);
+assert.deepEqual(deductions(2000,{}, {...nextYear,socialSecurityYtd:192000,medicareYtd:199500}).slice(3),[18.60,29,13.50]);
+assert.deepEqual(estimate(2000,{}, {...nextYear,socialSecurityYtd:192300}).employer.map(row=>row.amount),[0,29]);
+assert.deepEqual(deductions(2000,{}, {...nextYear,date:'2028-01-01'}),[null,null,null,null,null,null]);
+// IRS Publication 15-T (2027), page 12. Exercise all six annual schedules at printed bracket boundaries.
+const annualBrackets = [
+  ['single',false,117125,18549], ['married',false,238550,37098], ['head',false,125425,16672],
+  ['single',true,62863,9274.50], ['married',true,125725,18549], ['head',true,67013,8336]
+];
+for (const [filingStatus,multipleJobs,adjustedWages,annualTax] of annualBrackets) {
+  const adjustment = multipleJobs ? 0 : filingStatus === 'married' ? 12900 : 8600;
+  assert.equal(deductions((adjustedWages + adjustment) / 12,{filingStatus,multipleJobs,periods:12},nextYear)[0],
+    Math.round(annualTax / 12 * 100) / 100);
+}
 assert.throws(()=>deductions(2000,{}, {date:'2026-02-31', periodStartsOn:''}));
 assert.throws(()=>deductions(2000,{}, {periodStartsOn:'2026-11-28'}));
 assert.throws(()=>deductions(2000,{}, {medicareYtd:NaN}));
@@ -203,6 +223,7 @@ assert.deepEqual(deductions(500,{locality:'lexington'},{supplemental:separate}).
 assert.throws(() => deductions(500,{}, {supplemental:{...separate,priorWages:NaN}}),/previously paid/);
 const crossesCap = {gross:1000,taxableGross:1000,ytd:999900,method:'flat',separate:true,regularWithholding:true};
 assert.equal(deductions(1000,{}, {supplemental:crossesCap})[0],355);
+assert.equal(deductions(1000,{}, {...nextYear,supplemental:crossesCap})[0],355);
 assert.equal(deductions(1000,{federalForm:'exempt'}, {supplemental:{...crossesCap,ytd:1000000,regularWithholding:false}})[0],370);
 assert.deepEqual(deductions(80,{federalExtra:10,stateExtra:20},{reimbursementOnly:true,
   federalWages:0,stateWages:0,localWages:0,socialSecurityWages:0,medicareWages:0}),[0,0,0,0,0,0]);

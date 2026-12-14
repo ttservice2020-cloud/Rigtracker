@@ -1039,7 +1039,7 @@ const payrollTaxPreview = (() => {
     const state = form.elements.sutaState.value;
     const deductions = [];
     const groups = [
-      ['futa','Federal unemployment',year === 2026 ? 7000 : undefined,payrollTaxDeductions.sources.federalUnemployment],
+      ['futa','Federal unemployment',[2026,2027].includes(year) ? 7000 : undefined,payrollTaxDeductions.sources.federalUnemployment],
       ['suta','State unemployment · ' + state,payrollTaxDeductions.stateWageBase(state,year),payrollTaxDeductions.sources.stateUnemployment]
     ];
     for (const [prefix,name,publishedBase,source] of groups) {
@@ -1234,7 +1234,9 @@ const payrollTaxPreview = (() => {
     actions.append(payrollTaxUpdates.buttonFor(context.fleet));
     body.replaceChildren(element('p',context.name,'payroll-tax-person'),
       ...(officePaycheck && context.payPeriod ? [element('p','Pay period ' + context.payPeriod,'muted')] : []),
-      grid(payDate),element('p',summary,'muted'),actions);
+      grid(payDate),element('p',summary,'muted'),
+      ...(contractor ? [] : [element('p','Tax year ' + date.slice(0,4) + ' · Estimates use the rules and elections in effect on the pay date.','muted')]),
+      actions);
     payDateInput.addEventListener('change', event => {
       if (event.target.value && event.target.checkValidity()) void loadPreview(context,event.target.value);
     });
@@ -1373,6 +1375,8 @@ const payrollTaxPreview = (() => {
     const otherTaxes = otherTaxFields(clearResult);
     const garnishments = garnishmentFields(clearResult);
     const year = Number(date.slice(0,4));
+    if (year === 2027) form.append(element('p',
+      'Federal estimates use 2027 rates. For any state or local amount marked Needs review, enter an amount verified for the pay date.','muted'));
     form.append(element('p',salary ? 'Enter the agreed salary amount for this pay period. Use Pay items for separate bonuses or adjustments.'
       : context.hourlyPay ? 'Review regular gross pay and enter overtime, bonuses, and adjustments under Pay items.'
       : 'Estimate for W-2 pay. Enter only confirmed deductions and taxable wages.', 'muted'),
