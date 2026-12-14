@@ -1404,10 +1404,15 @@ const companyDriverTools = (() => {
       ...(missingBase ? [element('p', 'Confirm driver pay before issuing this statement. Hourly pay can be entered using hours and rate.', 'muted')] : []),
       ...(taxContext ? [button('Pay & Taxes',() => payrollTaxPreview.open(taxContext)),yearToDate] : []),
       ...(rows.length ? [button('Print Load Details', () => {
-        if (!breakdown.open) {
-          breakdown.open = true;
-          window.addEventListener('afterprint',() => { breakdown.open = false; },{once:true});
-        }
+        const copy = preview.cloneNode(true);
+        copy.id = 'companyPayrollLoadDetailsPrint';
+        copy.querySelector(':scope > details').open = true;
+        document.body.append(copy);
+        document.body.classList.add('printing-settlement-load-details');
+        window.addEventListener('afterprint',() => {
+          copy.remove();
+          document.body.classList.remove('printing-settlement-load-details');
+        },{once:true});
         window.print();
       }), button('Save PDF', control => reportPdf.save(preview,
         'Settlement ' + settlement.settlement_number, control))] : [])
