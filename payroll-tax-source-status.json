@@ -1,12 +1,7 @@
 {
-  "checked_at": "2026-12-10T15:53:59+00:00",
-  "sources_checked": 66,
+  "checked_at": "2026-12-14T01:48:13+00:00",
+  "sources_checked": 67,
   "needs_review": [
-    {
-      "name": "IRS Publication 15-T",
-      "url": "https://www.irs.gov/pub/irs-pdf/p15t.pdf",
-      "status": "changed"
-    },
     {
       "name": "USDA federal, state and local tax bulletin directory",
       "url": "https://help.nfc.usda.gov/systems/TAXES/index.php",
@@ -16,6 +11,11 @@
       "name": "Colorado DR 1098",
       "url": "https://tax.colorado.gov/sites/tax/files/documents/DR_1098_Colorado_Withholding_Worksheet_for_Employees.pdf",
       "status": "unavailable"
+    },
+    {
+      "name": "Illinois IL-700-T",
+      "url": "https://tax.illinois.gov/forms/withholding/currentyear/il-700-t-withholding-guide-tables.html",
+      "status": "changed"
     },
     {
       "name": "Massachusetts Circular M",
@@ -45,7 +45,7 @@
     {
       "name": "New Mexico withholding rules",
       "url": "https://realfile.tax.newmexico.gov/FYI-104.pdf",
-      "status": "changed"
+      "status": "unavailable"
     },
     {
       "name": "Department of Labor unemployment rules by state",
