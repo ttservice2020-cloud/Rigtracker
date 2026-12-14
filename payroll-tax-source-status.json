@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-14T01:48:13+00:00",
+  "checked_at": "2026-12-14T15:59:12+00:00",
   "sources_checked": 67,
   "needs_review": [
     {
@@ -41,6 +41,11 @@
       "name": "Idaho withholding rules",
       "url": "https://tax.idaho.gov/wp-content/uploads/pubs/EPB00744/EPB00744_07-23-2026.pdf",
       "status": "changed"
+    },
+    {
+      "name": "Montana withholding rules",
+      "url": "https://revenuefiles.mt.gov/files/Forms/Montana_Employer_and_Information_Agent_Guide_with_Tax_Tables.pdf",
+      "status": "unavailable"
     },
     {
       "name": "New Mexico withholding rules",
