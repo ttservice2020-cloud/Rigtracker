@@ -1,7 +1,12 @@
 {
-  "checked_at": "2026-12-14T15:59:12+00:00",
+  "checked_at": "2026-12-17T18:59:17+00:00",
   "sources_checked": 67,
   "needs_review": [
+    {
+      "name": "IRS Publication 15",
+      "url": "https://www.irs.gov/pub/irs-pdf/p15.pdf",
+      "status": "changed"
+    },
     {
       "name": "USDA federal, state and local tax bulletin directory",
       "url": "https://help.nfc.usda.gov/systems/TAXES/index.php",
@@ -13,8 +18,8 @@
       "status": "unavailable"
     },
     {
-      "name": "Illinois IL-700-T",
-      "url": "https://tax.illinois.gov/forms/withholding/currentyear/il-700-t-withholding-guide-tables.html",
+      "name": "Indiana Departmental Notice 1",
+      "url": "https://www.in.gov/dor/files/dn01.pdf",
       "status": "changed"
     },
     {
@@ -43,11 +48,6 @@
       "status": "changed"
     },
     {
-      "name": "Montana withholding rules",
-      "url": "https://revenuefiles.mt.gov/files/Forms/Montana_Employer_and_Information_Agent_Guide_with_Tax_Tables.pdf",
-      "status": "unavailable"
-    },
-    {
       "name": "New Mexico withholding rules",
       "url": "https://realfile.tax.newmexico.gov/FYI-104.pdf",
       "status": "unavailable"
@@ -55,7 +55,12 @@
     {
       "name": "Department of Labor unemployment rules by state",
       "url": "https://oui.doleta.gov/unemploy/statelaws.asp",
-      "status": "changed"
+      "status": "unavailable"
+    },
+    {
+      "name": "Department of Labor July 2026 unemployment wage bases",
+      "url": "https://oui.doleta.gov/unemploy/content/sigpros/2020-2029/July2026.pdf",
+      "status": "unavailable"
     },
     {
       "name": "Kentucky unemployment wage base",
